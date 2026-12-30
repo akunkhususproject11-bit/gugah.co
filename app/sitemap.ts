@@ -3,6 +3,9 @@ import { getSitemapData } from '@/lib/queries';
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000';
 
+// Dibuat saat request agar build tidak membutuhkan database.
+export const dynamic = 'force-dynamic';
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const { articles, categories, pages } = await getSitemapData();
   const now = new Date();

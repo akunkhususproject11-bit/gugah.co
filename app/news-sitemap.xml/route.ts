@@ -6,6 +6,9 @@ const esc = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
 
 /** Google News sitemap: artikel terbit dalam 48 jam terakhir. */
+// Dibuat saat request agar build tidak membutuhkan database.
+export const dynamic = 'force-dynamic';
+
 export async function GET() {
   const now = new Date();
   const since = new Date(now.getTime() - 48 * 3600 * 1000);

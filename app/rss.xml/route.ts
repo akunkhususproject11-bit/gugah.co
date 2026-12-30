@@ -6,6 +6,9 @@ const esc = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
 
 /** RSS 2.0 berisi 30 berita terbaru. */
+// Dibuat saat request agar build tidak membutuhkan database.
+export const dynamic = 'force-dynamic';
+
 export async function GET() {
   const now = new Date();
   const articles = await prisma.article.findMany({
