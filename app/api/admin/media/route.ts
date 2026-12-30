@@ -1,0 +1,121 @@
+import { NextResponse } from 'next/server';
+import path from 'node:path';
+import { randomBytes } from 'node:crypto';
+import sharp from 'sharp';
+import { prisma } from '@/lib/prisma';
+import { clientIp, guard, logAudit } from '@/lib/audit';
+import { isEditor, KONTRIBUTOR_MAX_MEDIA } from '@/lib/rbac';
+import { hasForbiddenContent, looksLikeSqlInjection, cleanText } from '@/lib/security';
+
+const UPLOAD_DIR = path.join(process.cwd(), 'storage', 'media', 'uploads');
+const MAX_BYTES = 8 * 1024 * 1024;
+const ALLOWED = new Set(['image/jpeg', 'image/png', 'image/webp']);
+
+/** GET /api/admin/media — daftar media library. */
+export async function GET(req: Request) {
+  const g = await guard(req);
+  if (g.res) return g.res;
+  const user = g.user;
+  const where = isEditor(user.role) ? {} : { uploadedBy: user.id };
+  const media = await prisma.media.findMany({
+    where,
+    orderBy: { createdAt: 'desc' },
+    take: 200,
+    include: { uploader: { select: { name: true } }, article: { select: { id: true, title: true, status: true } } },
+  });
+  return NextResponse.json({ items: media });
+}
+
+/**
+ * POST /api/admin/media (multipart: file, alt, credit, articleId)
+ * Kontributor: hanya untuk drafnya sendiri, maksimal 5 foto per artikel.
+ */
+export async function POST(req: Request) {
+  const g = await guard(req);
+  if (g.res) return g.res;
+  const user = g.user;
+
+  let form: FormData;
+  try {
+    form = await req.formData();
+  } catch {
+    return NextResponse.json({ error: 'Format unggahan tidak valid.' }, { status: 400 });
+  }
+  const file = form.get('file');
+  if (!(file instanceof File)) return NextResponse.json({ error: 'Pilih file gambar.' }, { status: 400 });
+  if (!ALLOWED.has(file.type)) return NextResponse.json({ error: 'Format harus JPG, PNG, atau WebP.' }, { status: 400 });
+  if (file.size <= 0 || file.size > MAX_BYTES) return NextResponse.json({ error: 'Ukuran gambar maksimal 8 MB.' }, { status: 400 });
+
+  const alt = cleanText(form.get('alt'), 200);
+  const credit = cleanText(form.get('credit'), 200);
+  const articleIdRaw = String(form.get('articleId') ?? '').trim();
+  if (hasForbiddenContent(alt) || hasForbiddenContent(credit)) {
+    return NextResponse.json({ error: 'Alt/kredit mengandung tautan yang tidak diizinkan.' }, { status: 400 });
+  }
+
+  let articleId: string | null = articleIdRaw || null;
+  if (user.role === 'kontributor') {
+    if (!articleId) return NextResponse.json({ error: 'Pilih draf artikel Anda untuk foto ini.' }, { status: 400 });
+    const artikel = await prisma.article.findUnique({ where: { id: articleId }, select: { id: true, authorId: true, status: true } });
+    if (!artikel || artikel.authorId !== user.id) {
+      return NextResponse.json({ error: 'Foto hanya boleh diunggah untuk draf milik Anda.' }, { status: 403 });
+    }
+    if (artikel.status !== 'draft' && artikel.status !== 'review') {
+      return NextResponse.json({ error: 'Foto hanya boleh diunggah untuk draf yang belum terbit.' }, { status: 403 });
+    }
+    const jumlah = await prisma.media.count({ where: { articleId: artikel.id } });
+    if (jumlah >= KONTRIBUTOR_MAX_MEDIA) {
+      return NextResponse.json({ error: `Maksimal ${KONTRIBUTOR_MAX_MEDIA} foto per artikel untuk kontributor.` }, { status: 403 });
+    }
+  } else if (articleId) {
+    const artikel = await prisma.article.findUnique({ where: { id: articleId }, select: { id: true } });
+    if (!artikel) articleId = null;
+  }
+
+  const buf = Buffer.from(await file.arrayBuffer());
+  const name = randomBytes(12).toString('hex');
+  const key = `uploads/${name}.jpg`;
+  try {
+    const pipeline = sharp(buf, { limitInputPixels: 50_000_000 }).rotate();
+    const info = await pipeline
+      .clone()
+      .resize({ width: 2000, height: 2000, fit: 'inside', withoutEnlargement: true })
+      .jpeg({ quality: 85, mozjpeg: true })
+      .toFile(path.join(UPLOAD_DIR, `${name}.jpg`));
+    await pipeline
+      .clone()
+      .resize(1280, 720, { fit: 'cover', position: 'centre' })
+      .jpeg({ quality: 82, mozjpeg: true })
+      .toFile(path.join(UPLOAD_DIR, `${name}-16x9.jpg`));
+    await pipeline
+      .clone()
+      .resize(720, 1280, { fit: 'cover', position: 'centre' })
+      .jpeg({ quality: 82, mozjpeg: true })
+      .toFile(path.join(UPLOAD_DIR, `${name}-9x16.jpg`));
+
+    const media = await prisma.media.create({
+      data: {
+        key,
+        mime: 'image/jpeg',
+        width: info.width,
+        height: info.height,
+        alt,
+        credit,
+        uploadedBy: user.id,
+        articleId,
+      },
+    });
+    await logAudit({ userId: user.id, action: 'media_upload', entity: 'media', entityId: media.id, ip: clientIp(req) });
+    return NextResponse.json(
+      {
+        ok: true,
+        media,
+        variants: { original: `/media/${key}`, w16x9: `/media/uploads/${name}-16x9.jpg`, w9x16: `/media/uploads/${name}-9x16.jpg` },
+      },
+      { status: 201 }
+    );
+  } catch (e) {
+    console.error('Gagal memproses gambar:', e);
+    return NextResponse.json({ error: 'Gambar tidak dapat diproses. Coba file lain.' }, { status: 400 });
+  }
+}

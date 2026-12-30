@@ -1,0 +1,195 @@
+{
+  "slides": [
+    {
+      "key": "hero-1",
+      "tag": "DAERAH",
+      "title": "Pemprov Kepri Genjot Pembangunan Infrastruktur, Fokus pada Konektivitas dan Pelayanan Publik",
+      "desc": "Pemerintah Provinsi Kepulauan Riau terus mempercepat pembangunan infrastruktur strategis guna mendukung pertumbuhan ekonomi daerah...",
+      "date": "29 Desember 2026"
+    },
+    {
+      "key": "hero-2",
+      "tag": "NASIONAL",
+      "title": "Polda Kepri Mulai Operasi Zebra Seligi 2026",
+      "desc": "Operasi mengutamakan edukasi dan keselamatan berlalu lintas.",
+      "date": "16 November 2026"
+    },
+    {
+      "key": "hero-3",
+      "tag": "POLITIK",
+      "title": "DPRD Kepri Soroti Program Pembangunan Daerah 2027",
+      "desc": "Program pembangunan daerah menjadi perhatian dewan.",
+      "date": "15 November 2026"
+    },
+    {
+      "key": "hero-4",
+      "tag": "EKBIS",
+      "title": "UMKM Kepri Dapat Angin Segar dari Program Digitalisasi",
+      "desc": "Digitalisasi membuka peluang baru bagi pelaku usaha.",
+      "date": "14 November 2026"
+    }
+  ],
+  "latest": [
+    {
+      "key": "latest-1",
+      "chip": "Nasional",
+      "chipClass": "",
+      "title": "Polda Kepri Mulai Operasi Zebra Seligi 2026, Utamakan Edukasi dan Keselamatan Berlalu Lintas",
+      "date": "16 November 2026",
+      "readMin": 2
+    },
+    {
+      "key": "latest-2",
+      "chip": "Politik",
+      "chipClass": "red",
+      "title": "DPRD Kepri Soroti Program Pembangunan Daerah 2027",
+      "date": "15 November 2026",
+      "readMin": 2
+    },
+    {
+      "key": "latest-3",
+      "chip": "Ekbis",
+      "chipClass": "dark",
+      "title": "UMKM Kepri Dapat Angin Segar dari Program Digitalisasi",
+      "date": "14 November 2026",
+      "readMin": 2
+    }
+  ],
+  "popular": [
+    {
+      "key": "popular-1",
+      "num": 1,
+      "title": "Tiga Gangguan Digital dalam Tiga Hari, Warga Kepri Perlu Kepastian soal Data Kependudukan",
+      "date": "19 jam lalu",
+      "cat": "Teknologi"
+    },
+    {
+      "key": "popular-2",
+      "num": 2,
+      "title": "Dari Wacana Jadi Kebijakan, Rakyat Kepri Diajak Bicara?",
+      "date": "29 Desember 2026",
+      "cat": "Politik"
+    },
+    {
+      "key": "popular-3",
+      "num": 3,
+      "title": "Serangan Siber 24 Desember di Singapura dan Gangguan Dukcapil di Kepri",
+      "date": "29 Desember 2026",
+      "cat": "Teknologi"
+    },
+    {
+      "key": "popular-4",
+      "num": 4,
+      "title": "Gangguan SIAK Nasional, Layanan Dukcapil Bintan Terganggu",
+      "date": "28 Desember 2026",
+      "cat": "Daerah"
+    },
+    {
+      "key": "popular-5",
+      "num": 5,
+      "title": "Kemenhub Pastikan Kesiapan Transportasi Jelang Tahun Baru",
+      "date": "29 Desember 2026",
+      "cat": "Nasional"
+    }
+  ],
+  "breaking": [
+    {
+      "title": "Pemerintah Perkuat Layanan Publik Digital untuk Masyarakat",
+      "cat": "Nasional"
+    },
+    {
+      "title": "Kemenhub Pastikan Kesiapan Transportasi Jelang Tahun Baru",
+      "cat": "Nasional"
+    },
+    {
+      "title": "BI: Ekonomi Indonesia Tetap Solid di 2026",
+      "cat": "Ekbis"
+    }
+  ],
+  "cats": [
+    {
+      "key": "cat-nasional",
+      "icon": "i-museum",
+      "name": "Nasional",
+      "tagline": "Berita dari seluruh Indonesia",
+      "slug": "nasional"
+    },
+    {
+      "key": "cat-daerah",
+      "icon": "i-pin",
+      "name": "Daerah",
+      "tagline": "Informasi daerah terkini",
+      "slug": "daerah"
+    },
+    {
+      "key": "cat-ekbis",
+      "icon": "i-chart",
+      "name": "Ekbis",
+      "tagline": "Ekonomi & Bisnis",
+      "slug": "ekbis"
+    },
+    {
+      "key": "cat-sport",
+      "icon": "i-trophy",
+      "name": "Sport",
+      "tagline": "Dunia olahraga",
+      "slug": "sport"
+    },
+    {
+      "key": "cat-teknologi",
+      "icon": "i-chip",
+      "name": "Teknologi",
+      "tagline": "Inovasi & Teknologi",
+      "slug": "teknologi"
+    }
+  ],
+  "pages": {
+    "kebijakan-privasi": {
+      "title": "Kebijakan Privasi",
+      "body": "Isi dengan penjelasan data pembaca yang dikumpulkan, penggunaannya, dan cara menghubungi redaksi soal data tersebut."
+    },
+    "disclaimer": {
+      "title": "Disclaimer",
+      "body": "Isi dengan batasan tanggung jawab redaksi atas isi berita, opini, dan tautan ke situs lain."
+    },
+    "iklan": {
+      "title": "Pasang Iklan",
+      "body": "Isi dengan jenis slot iklan, ukuran, tarif, dan kontak bagian iklan."
+    },
+    "tentang-kami": {
+      "title": "Tentang Kami",
+      "body": "GUGAH.CO menyajikan informasi aktual, terpercaya, dan inspiratif. (Teks contoh, ganti dengan profil media.)"
+    },
+    "redaksi": {
+      "title": "Redaksi",
+      "body": "Susunan redaksi belum diisi. Tambahkan nama pemimpin redaksi, editor, dan reporter di sini."
+    },
+    "pedoman-media": {
+      "title": "Pedoman Media",
+      "body": "Isi dengan Pedoman Pemberitaan Media Siber yang dipakai redaksi."
+    },
+    "kontak": {
+      "title": "Kontak",
+      "body": "Isi dengan alamat kantor, email, dan nomor telepon redaksi."
+    }
+  },
+  "media": {
+    "hero-1": "/media/hero-1.jpg",
+    "hero-2": "/media/hero-2.jpg",
+    "hero-3": "/media/hero-3.jpg",
+    "hero-4": "/media/hero-4.jpg",
+    "latest-1": "/media/latest-1.jpg",
+    "latest-2": "/media/latest-2.jpg",
+    "latest-3": "/media/latest-3.jpg",
+    "popular-1": "/media/popular-1.jpg",
+    "popular-2": "/media/popular-2.jpg",
+    "popular-3": "/media/popular-3.jpg",
+    "popular-4": "/media/popular-4.jpg",
+    "popular-5": "/media/popular-5.jpg",
+    "cat-nasional": "/media/cat-nasional.jpg",
+    "cat-daerah": "/media/cat-daerah.jpg",
+    "cat-ekbis": "/media/cat-ekbis.jpg",
+    "cat-sport": "/media/cat-sport.jpg",
+    "cat-teknologi": "/media/cat-teknologi.jpg"
+  }
+}

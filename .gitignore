@@ -1,0 +1,10 @@
+node_modules/
+.next/
+.pgdata/
+storage/media/uploads/
+*.tsbuildinfo
+next-env.d.ts
+.vercel
+.env
+.shots/
+.github/modernize/.runtime/

@@ -1,0 +1,233 @@
+// Skema database GUGAH.CO sesuai PRD bagian 6.
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  master_admin
+  editor
+  penulis
+  kontributor
+}
+
+enum ArticleStatus {
+  draft
+  review
+  scheduled
+  published
+  archived
+}
+
+enum PlacementType {
+  headline
+  breaking
+  recommendation
+  story
+  latest // tambahan: slot "Berita Terbaru" di beranda
+}
+
+model User {
+  id           String    @id @default(cuid())
+  name         String
+  email        String    @unique
+  passwordHash String    @map("password_hash")
+  role         Role
+  totpSecret   String?   @map("totp_secret") // terenkripsi AES-256-GCM
+  isActive            Boolean   @default(true) @map("is_active")
+  failedLoginCount    Int       @default(0) @map("failed_login_count")
+  lockedUntil         DateTime? @map("locked_until")
+  lastLoginAt         DateTime? @map("last_login_at")
+  passwordChangedAt   DateTime? @map("password_changed_at")
+  createdAt           DateTime  @default(now()) @map("created_at")
+
+  sessions        Session[]
+  articles        Article[]  @relation("ArticleAuthor")
+  editedArticles  Article[]  @relation("ArticleEditor")
+  media           Media[]
+  revisions       Revision[]
+  auditLogs       AuditLog[]
+
+  @@map("users")
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  tokenHash String   @unique @map("token_hash")
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+model Category {
+  id        String  @id @default(cuid())
+  name      String
+  slug      String  @unique
+  parentId  String? @map("parent_id")
+  sortOrder Int     @default(0) @map("sort_order")
+  tagline   String  @default("")
+  icon      String  @default("")
+  coverKey  String? @map("cover_key")
+
+  parent   Category?  @relation("CategoryParent", fields: [parentId], references: [id], onDelete: SetNull)
+  children Category[] @relation("CategoryParent")
+  articles Article[]
+  placements Placement[]
+
+  @@map("categories")
+}
+
+model Article {
+  id           String        @id @default(cuid())
+  slug         String        @unique
+  title        String
+  excerpt      String
+  body         String
+  status       ArticleStatus @default(draft)
+  categoryId   String?       @map("category_id")
+  authorId     String        @map("author_id")
+  editorId     String?       @map("editor_id")
+  coverMediaId String?       @map("cover_media_id")
+  publishedAt  DateTime?     @map("published_at")
+  createdAt    DateTime      @default(now()) @map("created_at")
+  updatedAt    DateTime      @updatedAt @map("updated_at")
+  // Diisi trigger database (lihat scripts/db-setup.sql); tidak dibaca Prisma.
+  searchVector Unsupported("tsvector")? @map("search_vector")
+
+  category   Category?    @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  author     User         @relation("ArticleAuthor", fields: [authorId], references: [id])
+  editor     User?        @relation("ArticleEditor", fields: [editorId], references: [id], onDelete: SetNull)
+  cover      Media?       @relation("ArticleCover", fields: [coverMediaId], references: [id], onDelete: SetNull)
+  tags       ArticleTag[]
+  placements Placement[]
+  views      ArticleView[]
+  revisions  Revision[]
+  media      Media[]
+
+  @@index([status, publishedAt])
+  @@index([categoryId])
+  @@index([authorId])
+  @@map("articles")
+}
+
+model Tag {
+  id        String  @id @default(cuid())
+  name      String
+  slug      String  @unique
+  proposed  Boolean @default(false) // usulan penulis, belum disetujui editor
+  createdAt DateTime @default(now()) @map("created_at")
+
+  articles ArticleTag[]
+
+  @@map("tags")
+}
+
+model ArticleTag {
+  articleId String @map("article_id")
+  tagId     String @map("tag_id")
+
+  article Article @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  tag     Tag     @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([articleId, tagId])
+  @@map("article_tags")
+}
+
+model Media {
+  id         String   @id @default(cuid())
+  key        String   @unique
+  mime       String
+  width      Int
+  height     Int
+  alt        String   @default("")
+  credit     String   @default("")
+  uploadedBy String   @map("uploaded_by")
+  articleId  String?  @map("article_id") // dipakai untuk batas unggah kontributor per draf
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  uploader   User      @relation(fields: [uploadedBy], references: [id])
+  article    Article?  @relation(fields: [articleId], references: [id], onDelete: SetNull)
+  covers     Article[] @relation("ArticleCover")
+
+  @@index([articleId])
+  @@index([uploadedBy])
+  @@map("media")
+}
+
+model Placement {
+  id         String        @id @default(cuid())
+  type       PlacementType
+  articleId  String?       @map("article_id")
+  categoryId String?       @map("category_id") // khusus type story; null = sorotan Rekomendasi
+  position   Int           @default(0)
+  startsAt   DateTime?     @map("starts_at")
+  endsAt     DateTime?     @map("ends_at")
+  createdAt  DateTime      @default(now()) @map("created_at")
+
+  article  Article?  @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  category Category? @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@index([type, position])
+  @@map("placements")
+}
+
+model ArticleView {
+  articleId String   @map("article_id")
+  date      DateTime @db.Date
+  count     Int      @default(0)
+
+  article Article @relation(fields: [articleId], references: [id], onDelete: Cascade)
+
+  @@id([articleId, date])
+  @@index([date])
+  @@map("article_views")
+}
+
+model Revision {
+  id        String   @id @default(cuid())
+  articleId String   @map("article_id")
+  userId    String   @map("user_id")
+  snapshot  Json
+  note      String   @default("")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  article Article @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id])
+
+  @@index([articleId])
+  @@map("revisions")
+}
+
+model Page {
+  slug      String   @id
+  title     String
+  body      String
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("pages")
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?  @map("user_id")
+  action    String
+  entity    String
+  entityId  String?  @map("entity_id")
+    ip        String?
+  userAgent String?   @map("user_agent")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@map("audit_logs")
+}
