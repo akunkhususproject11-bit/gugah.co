@@ -665,7 +665,8 @@ img{max-width:100%}
 .mobile-menu{display:none}
 @media (max-width:999px){
   .nav{display:none!important}
-  .burger-btn{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:#063a27;color:#fff;font-size:20px;flex:none}
+  .header>.logo{order:1}
+  .burger-btn{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:#063a27;color:#fff;font-size:20px;flex:none;order:2;margin-left:auto}
   .burger-btn svg{width:20px;height:20px}
   .mobile-menu{display:flex;position:fixed;inset:0;z-index:60}
   .mobile-menu-backdrop{flex:1;background:#0006}
