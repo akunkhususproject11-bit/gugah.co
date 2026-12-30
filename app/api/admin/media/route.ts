@@ -1,8 +1,10 @@
 import { NextResponse } from 'next/server';
 import path from 'node:path';
 import { randomBytes } from 'node:crypto';
+import { writeFile } from 'node:fs/promises';
 import sharp from 'sharp';
 import { prisma } from '@/lib/prisma';
+import { putObject, storageConfigured } from '@/lib/storage';
 import { clientIp, guard, logAudit } from '@/lib/audit';
 import { isEditor, KONTRIBUTOR_MAX_MEDIA } from '@/lib/rbac';
 import { hasForbiddenContent, looksLikeSqlInjection, cleanText } from '@/lib/security';
@@ -77,28 +79,40 @@ export async function POST(req: Request) {
   const key = `uploads/${name}.jpg`;
   try {
     const pipeline = sharp(buf, { limitInputPixels: 50_000_000 }).rotate();
-    const info = await pipeline
+    const main = await pipeline
       .clone()
       .resize({ width: 2000, height: 2000, fit: 'inside', withoutEnlargement: true })
       .jpeg({ quality: 85, mozjpeg: true })
-      .toFile(path.join(UPLOAD_DIR, `${name}.jpg`));
-    await pipeline
+      .toBuffer();
+    const crop16x9 = await pipeline
       .clone()
       .resize(1280, 720, { fit: 'cover', position: 'centre' })
       .jpeg({ quality: 82, mozjpeg: true })
-      .toFile(path.join(UPLOAD_DIR, `${name}-16x9.jpg`));
-    await pipeline
+      .toBuffer();
+    const crop9x16 = await pipeline
       .clone()
       .resize(720, 1280, { fit: 'cover', position: 'centre' })
       .jpeg({ quality: 82, mozjpeg: true })
-      .toFile(path.join(UPLOAD_DIR, `${name}-9x16.jpg`));
+      .toBuffer();
+    const info = await sharp(main).metadata();
+
+    const files: [string, Buffer][] = [
+      [key, main],
+      [`uploads/${name}-16x9.jpg`, crop16x9],
+      [`uploads/${name}-9x16.jpg`, crop9x16],
+    ];
+    if (storageConfigured()) {
+      for (const [k, data] of files) await putObject(k, data, 'image/jpeg');
+    } else {
+      for (const [k, data] of files) await writeFile(path.join(UPLOAD_DIR, path.basename(k)), data);
+    }
 
     const media = await prisma.media.create({
       data: {
         key,
         mime: 'image/jpeg',
-        width: info.width,
-        height: info.height,
+        width: info.width ?? 0,
+        height: info.height ?? 0,
         alt,
         credit,
         uploadedBy: user.id,

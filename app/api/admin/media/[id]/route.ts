@@ -5,6 +5,7 @@ import { prisma } from '@/lib/prisma';
 import { clientIp, guard, logAudit, readJson } from '@/lib/audit';
 import { isEditor } from '@/lib/rbac';
 import { hasForbiddenContent, cleanText } from '@/lib/security';
+import { removeObject, storageConfigured } from '@/lib/storage';
 
 type Ctx = { params: Promise<{ id: string }> };
 const err = (msg: string, status = 400) => NextResponse.json({ error: msg }, { status });
@@ -48,8 +49,12 @@ export async function DELETE(req: Request, { params }: Ctx) {
   await prisma.media.delete({ where: { id } });
   // Hapus file asli + varian crop 16:9 & 9:16 (abaikan bila tidak ada).
   const rel = media.key.replace(/\.jpg$/, '');
-  const files = [`${rel}.jpg`, `${rel}-16x9.jpg`, `${rel}-9x16.jpg`].map((f) => path.join(MEDIA_ROOT, f));
-  for (const f of files) {
+  const keys = [`${rel}.jpg`, `${rel}-16x9.jpg`, `${rel}-9x16.jpg`];
+  if (storageConfigured()) {
+    for (const k of keys) await removeObject(k);
+  }
+  for (const k of keys) {
+    const f = path.join(MEDIA_ROOT, k);
     if (f.startsWith(MEDIA_ROOT + path.sep)) {
       await unlink(f).catch(() => {});
     }

@@ -10,7 +10,8 @@
     "db:push": "prisma db push",
     "db:setup": "prisma db push && prisma db execute --file scripts/db-setup.sql --schema prisma/schema.prisma",
     "db:seed": "tsx prisma/seed.ts",
-    "db:local": "node scripts/local-db.mjs"
+    "db:local": "node scripts/local-db.mjs",
+    "storage:setup": "node scripts/storage-setup.mjs"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
