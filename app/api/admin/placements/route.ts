@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import type { PlacementType, Prisma } from '@prisma/client';
-import { prisma } from '@/lib/prisma';
+import type { PlacementType } from '@/lib/types';
+import { countRows, getOne, getRows, insertRows, type Cond } from '@/lib/supabase';
 import { clientIp, guard, logAudit, readJson } from '@/lib/audit';
 import { isSafeId } from '@/lib/security';
 
@@ -21,14 +21,12 @@ export async function GET(req: Request) {
   if (g.res) return g.res;
   const url = new URL(req.url);
   const type = url.searchParams.get('type') ?? '';
-  const where: Prisma.PlacementWhereInput = TYPES.includes(type as PlacementType) ? { type: type as PlacementType } : {};
-  const items = await prisma.placement.findMany({
-    where,
-    orderBy: [{ type: 'asc' }, { position: 'asc' }, { createdAt: 'asc' }],
-    include: {
-      article: { select: { id: true, title: true, slug: true, status: true, publishedAt: true } },
-      category: { select: { id: true, name: true } },
-    },
+  const conds: Cond[] = TYPES.includes(type as PlacementType) ? [['type', `eq.${type}`]] : [];
+  const items = await getRows('placements', {
+    select:
+      '*,article:articles!placements_article_id_fkey(id,title,slug,status,published_at),category:categories!placements_category_id_fkey(id,name)',
+    conds,
+    order: 'type.asc,position.asc,created_at.asc',
   });
   return NextResponse.json({ items });
 }
@@ -51,31 +49,49 @@ export async function POST(req: Request) {
 
   if (type === 'story') {
     if (categoryId) {
-      const cat = await prisma.category.findUnique({ where: { id: categoryId }, select: { id: true } });
+      const cat = await getOne<{ id: string }>('categories', { select: 'id', conds: [['id', `eq.${categoryId}`]] });
       if (!cat) return err('Kategori tidak ditemukan.');
       if (articleId) {
-        const a = await prisma.article.findUnique({ where: { id: articleId }, select: { id: true, categoryId: true } });
+        const a = await getOne<{ id: string; categoryId: string | null }>('articles', {
+          select: 'id,category_id',
+          conds: [['id', `eq.${articleId}`]],
+        });
         if (!a || a.categoryId !== categoryId) return err('Artikel utama harus dari kategori yang dipilih.');
         leadId = articleId;
       }
     } else {
       // Sorotan Rekomendasi (categoryId null) hanya boleh satu.
-      const ada = await prisma.placement.findFirst({ where: { type: 'story', categoryId: null }, select: { id: true } });
+      const ada = await getOne<{ id: string }>('placements', {
+        select: 'id',
+        conds: [
+          ['type', 'eq.story'],
+          ['category_id', 'is.null'],
+        ],
+      });
       if (ada) return err('Sorotan Rekomendasi untuk story sudah ada.');
       categoryId = null;
       if (articleId) return err('Sorotan Rekomendasi memakai daftar Rekomendasi, bukan artikel.');
     }
   } else {
     if (!articleId) return err('Pilih artikel terlebih dahulu.');
-    const artikel = await prisma.article.findUnique({ where: { id: articleId }, select: { id: true, status: true } });
+    const artikel = await getOne<{ id: string; status: string }>('articles', {
+      select: 'id,status',
+      conds: [['id', `eq.${articleId}`]],
+    });
     if (!artikel) return err('Artikel tidak ditemukan.');
     if (!['published', 'scheduled'].includes(artikel.status)) {
       return err('Hanya artikel yang sudah terbit atau terjadwal yang dapat ditempatkan.');
     }
     if (type === 'headline') {
-      const jumlah = await prisma.placement.count({ where: { type: 'headline' } });
+      const jumlah = await countRows('placements', [['type', 'eq.headline']]);
       if (jumlah >= 4) return err('Headline maksimal 4 slide. Hapus salah satu terlebih dahulu.');
-      const ada = await prisma.placement.findFirst({ where: { type: 'headline', articleId }, select: { id: true } });
+      const ada = await getOne<{ id: string }>('placements', {
+        select: 'id',
+        conds: [
+          ['type', 'eq.headline'],
+          ['article_id', `eq.${articleId}`],
+        ],
+      });
       if (ada) return err('Artikel tersebut sudah ada di headline.');
     }
   }
@@ -88,12 +104,16 @@ export async function POST(req: Request) {
 
   let position = Number(body.position);
   if (!Number.isFinite(position) || position < 0) {
-    const last = await prisma.placement.findFirst({ where: { type }, orderBy: { position: 'desc' }, select: { position: true } });
+    const last = await getOne<{ position: number }>('placements', {
+      select: 'position',
+      conds: [['type', `eq.${type}`]],
+      order: 'position.desc',
+    });
     position = (last?.position ?? -1) + 1;
   }
 
-  const created = await prisma.placement.create({
-    data: {
+  const [created] = await insertRows('placements', [
+    {
       type,
       articleId: type === 'story' ? leadId : articleId,
       categoryId: type === 'story' ? categoryId : null,
@@ -101,7 +121,13 @@ export async function POST(req: Request) {
       startsAt: startsAt ?? null,
       endsAt: endsAt ?? null,
     },
+  ]);
+  await logAudit({
+    userId: g.user.id,
+    action: 'placement_create',
+    entity: 'placement',
+    entityId: (created as { id?: string })?.id ?? null,
+    ip: clientIp(req),
   });
-  await logAudit({ userId: g.user.id, action: 'placement_create', entity: 'placement', entityId: created.id, ip: clientIp(req) });
   return NextResponse.json({ ok: true, placement: created }, { status: 201 });
 }

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
-import { prisma } from '@/lib/prisma';
+import { getRows } from '@/lib/supabase';
+import type { Page } from '@/lib/types';
 import { getCurrentUser } from '@/lib/auth';
 import { isMasterAdmin } from '@/lib/rbac';
 import { formatTanggalWaktu } from '@/lib/format';
@@ -16,7 +17,7 @@ export default async function AdminHalamanPage({ searchParams }: Props) {
   if (!user) redirect('/admin/masuk');
   if (!isMasterAdmin(user.role)) redirect('/admin');
   const sp = await searchParams;
-  const pages = await prisma.page.findMany({ orderBy: { slug: 'asc' } });
+  const pages = await getRows<Page>('pages', { order: 'slug.asc' });
 
   return (
     <>

@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
-import { prisma } from '@/lib/prisma';
+import { getRows, type Cond } from '@/lib/supabase';
 import { getCurrentUser } from '@/lib/auth';
 import { isEditor, STATUS_LABEL } from '@/lib/rbac';
 import { formatTanggalWaktu } from '@/lib/format';
@@ -28,27 +28,27 @@ export default async function AdminDashboard() {
   const user = await getCurrentUser();
   if (!user) redirect('/admin/masuk');
   const editor = isEditor(user.role);
-  const scope = editor ? {} : { authorId: user.id };
+  const scope: Cond[] = editor ? [] : [['author_id', `eq.${user.id}`]];
 
-  const [grouped, recent] = await Promise.all([
-    prisma.article.groupBy({ by: ['status'], where: scope, _count: { _all: true } }),
-    prisma.article.findMany({
-      where: scope,
-      orderBy: { updatedAt: 'desc' },
-      take: 5,
-      select: {
-        id: true,
-        title: true,
-        status: true,
-        updatedAt: true,
-        author: { select: { name: true } },
-        cover: { select: { key: true } },
-      },
+  const [statusRows, recent] = await Promise.all([
+    getRows<{ status: string }>('articles', { select: 'status', conds: scope }),
+    getRows<{
+      id: string;
+      title: string;
+      status: 'draft' | 'review' | 'scheduled' | 'published' | 'archived';
+      updatedAt: Date;
+      author: { name: string };
+      cover: { key: string } | null;
+    }>('articles', {
+      conds: scope,
+      order: 'updated_at.desc',
+      limit: 5,
+      select: 'id,title,status,updated_at,author:users!articles_author_id_fkey(name),cover:media!articles_cover_media_id_fkey(key)',
     }),
   ]);
 
   const counts: Record<string, number> = {};
-  for (const g of grouped) counts[g.status] = g._count._all;
+  for (const g of statusRows) counts[g.status] = (counts[g.status] ?? 0) + 1;
   const total = Object.values(counts).reduce((a, b) => a + b, 0);
   const reviewCount = counts.review ?? 0;
 

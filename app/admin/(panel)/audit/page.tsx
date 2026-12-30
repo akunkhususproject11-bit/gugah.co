@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
-import { prisma } from '@/lib/prisma';
+import { getRows } from '@/lib/supabase';
+import type { AuditLog } from '@/lib/types';
 import { getCurrentUser } from '@/lib/auth';
 import { isMasterAdmin } from '@/lib/rbac';
 import { formatTanggalWaktu } from '@/lib/format';
@@ -12,10 +13,10 @@ export default async function AdminAuditPage() {
   const user = await getCurrentUser();
   if (!user) redirect('/admin/masuk');
   if (!isMasterAdmin(user.role)) redirect('/admin');
-  const logs = await prisma.auditLog.findMany({
-    orderBy: { createdAt: 'desc' },
-    take: 150,
-    include: { user: { select: { name: true, email: true } } },
+  const logs = await getRows<AuditLog & { user: { name: string; email: string } | null }>('audit_logs', {
+    order: 'created_at.desc',
+    limit: 150,
+    select: '*,user:users!audit_logs_user_id_fkey(name,email)',
   });
 
   return (

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
-import { prisma } from '@/lib/prisma';
+import { getRows, type Cond } from '@/lib/supabase';
+import type { ArticleStatus } from '@/lib/types';
 import { getCurrentUser } from '@/lib/auth';
 import { isEditor, isMasterAdmin } from '@/lib/rbac';
 import { MediaManager, type MediaItem } from '@/components/admin/MediaManager';
@@ -13,18 +14,37 @@ export default async function AdminMediaPage() {
   if (!user) redirect('/admin/masuk');
   const editor = isEditor(user.role);
 
+  const mediaConds: Cond[] = editor ? [] : [['uploaded_by', `eq.${user.id}`]];
+  const articleConds: Cond[] = editor
+    ? []
+    : [
+        ['author_id', `eq.${user.id}`],
+        ['status', 'in.(draft,review)'],
+      ];
   const [media, articles] = await Promise.all([
-    prisma.media.findMany({
-      where: editor ? {} : { uploadedBy: user.id },
-      orderBy: { createdAt: 'desc' },
-      take: 200,
-      include: { uploader: { select: { name: true } }, article: { select: { id: true, title: true } } },
+    getRows<{
+      id: string;
+      key: string;
+      mime: string;
+      width: number;
+      height: number;
+      alt: string;
+      credit: string;
+      createdAt: Date;
+      articleId: string | null;
+      uploader: { name: string };
+      article: { id: string; title: string } | null;
+    }>('media', {
+      conds: mediaConds,
+      order: 'created_at.desc',
+      limit: 200,
+      select: '*,uploader:users!media_uploaded_by_fkey(name),article:articles!media_article_id_fkey(id,title)',
     }),
-    prisma.article.findMany({
-      where: editor ? {} : { authorId: user.id, status: { in: ['draft', 'review'] } },
-      orderBy: { updatedAt: 'desc' },
-      take: 100,
-      select: { id: true, title: true, status: true },
+    getRows<{ id: string; title: string; status: ArticleStatus }>('articles', {
+      conds: articleConds,
+      order: 'updated_at.desc',
+      limit: 100,
+      select: 'id,title,status',
     }),
   ]);
 

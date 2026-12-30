@@ -1,20 +1,20 @@
 // Penyimpanan media di Supabase Storage (bucket publik).
-// Dipakai saat env SUPABASE_URL dan SUPABASE_SERVICE_ROLE_KEY diisi.
-// Tanpa itu, media disimpan di disk lokal (storage/media) seperti sebelumnya.
+// Memakai VITE_SUPABASE_URL dan VITE_SUPABASE_ANON_KEY yang sama dengan database.
+// Tanpa itu, media disimpan di disk lokal (storage/media).
 
-const SUPABASE_URL = (process.env.SUPABASE_URL || '').replace(/\/+$/, '');
-const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+const SUPABASE_URL = (process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL || '').replace(/\/+$/, '');
+const ANON_KEY =
+  process.env.VITE_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '';
 export const MEDIA_BUCKET = process.env.SUPABASE_MEDIA_BUCKET || 'media';
 
 export function storageConfigured(): boolean {
-  return Boolean(SUPABASE_URL && SERVICE_KEY);
+  return Boolean(SUPABASE_URL && ANON_KEY);
 }
 
 function authHeaders(): Record<string, string> {
-  const headers: Record<string, string> = { apikey: SERVICE_KEY };
-  // Kunci lama (service_role) berupa JWT dan butuh header Authorization.
-  // Kunci baru (sb_secret_...) cukup lewat header apikey.
-  if (SERVICE_KEY.startsWith('eyJ')) headers.Authorization = `Bearer ${SERVICE_KEY}`;
+  const headers: Record<string, string> = { apikey: ANON_KEY };
+  // Kunci JWT (anon lama) butuh header Authorization; kunci baru cukup lewat header apikey.
+  if (ANON_KEY.startsWith('eyJ')) headers.Authorization = `Bearer ${ANON_KEY}`;
   return headers;
 }
 

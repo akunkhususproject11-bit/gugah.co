@@ -3,7 +3,8 @@ import path from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { writeFile } from 'node:fs/promises';
 import sharp from 'sharp';
-import { prisma } from '@/lib/prisma';
+import { countRows, getOne, getRows, insertRows, type Cond } from '@/lib/supabase';
+import type { Article, Media } from '@/lib/types';
 import { putObject, storageConfigured } from '@/lib/storage';
 import { clientIp, guard, logAudit } from '@/lib/audit';
 import { isEditor, KONTRIBUTOR_MAX_MEDIA } from '@/lib/rbac';
@@ -18,12 +19,13 @@ export async function GET(req: Request) {
   const g = await guard(req);
   if (g.res) return g.res;
   const user = g.user;
-  const where = isEditor(user.role) ? {} : { uploadedBy: user.id };
-  const media = await prisma.media.findMany({
-    where,
-    orderBy: { createdAt: 'desc' },
-    take: 200,
-    include: { uploader: { select: { name: true } }, article: { select: { id: true, title: true, status: true } } },
+  const conds: Cond[] = isEditor(user.role) ? [] : [['uploaded_by', `eq.${user.id}`]];
+  const media = await getRows('media', {
+    select:
+      '*,uploader:users!media_uploaded_by_fkey(name),article:articles!media_article_id_fkey(id,title,status)',
+    conds,
+    order: 'created_at.desc',
+    limit: 200,
   });
   return NextResponse.json({ items: media });
 }
@@ -58,19 +60,22 @@ export async function POST(req: Request) {
   let articleId: string | null = articleIdRaw || null;
   if (user.role === 'kontributor') {
     if (!articleId) return NextResponse.json({ error: 'Pilih draf artikel Anda untuk foto ini.' }, { status: 400 });
-    const artikel = await prisma.article.findUnique({ where: { id: articleId }, select: { id: true, authorId: true, status: true } });
+    const artikel = await getOne<Pick<Article, 'id' | 'authorId' | 'status'>>('articles', {
+      select: 'id,author_id,status',
+      conds: [['id', `eq.${articleId}`]],
+    });
     if (!artikel || artikel.authorId !== user.id) {
       return NextResponse.json({ error: 'Foto hanya boleh diunggah untuk draf milik Anda.' }, { status: 403 });
     }
     if (artikel.status !== 'draft' && artikel.status !== 'review') {
       return NextResponse.json({ error: 'Foto hanya boleh diunggah untuk draf yang belum terbit.' }, { status: 403 });
     }
-    const jumlah = await prisma.media.count({ where: { articleId: artikel.id } });
+    const jumlah = await countRows('media', [['article_id', `eq.${artikel.id}`]]);
     if (jumlah >= KONTRIBUTOR_MAX_MEDIA) {
       return NextResponse.json({ error: `Maksimal ${KONTRIBUTOR_MAX_MEDIA} foto per artikel untuk kontributor.` }, { status: 403 });
     }
   } else if (articleId) {
-    const artikel = await prisma.article.findUnique({ where: { id: articleId }, select: { id: true } });
+    const artikel = await getOne<{ id: string }>('articles', { select: 'id', conds: [['id', `eq.${articleId}`]] });
     if (!artikel) articleId = null;
   }
 
@@ -107,8 +112,8 @@ export async function POST(req: Request) {
       for (const [k, data] of files) await writeFile(path.join(UPLOAD_DIR, path.basename(k)), data);
     }
 
-    const media = await prisma.media.create({
-      data: {
+    const [media] = await insertRows<Media>('media', [
+      {
         key,
         mime: 'image/jpeg',
         width: info.width ?? 0,
@@ -118,7 +123,7 @@ export async function POST(req: Request) {
         uploadedBy: user.id,
         articleId,
       },
-    });
+    ]);
     await logAudit({ userId: user.id, action: 'media_upload', entity: 'media', entityId: media.id, ip: clientIp(req) });
     return NextResponse.json(
       {

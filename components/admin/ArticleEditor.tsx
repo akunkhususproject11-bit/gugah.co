@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import type { ArticleStatus, Role } from '@prisma/client';
+import type { ArticleStatus, Role } from '@/lib/types';
 import { STATUS_LABEL } from '@/lib/rbac';
 import { formatTanggalWaktu, wibDateInput } from '@/lib/format';
 

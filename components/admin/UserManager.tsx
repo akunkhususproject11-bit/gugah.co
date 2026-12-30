@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
-import type { Role } from '@prisma/client';
+import type { Role } from '@/lib/types';
 import { ROLE_LABEL } from '@/lib/rbac';
 
 export type UserItem = {

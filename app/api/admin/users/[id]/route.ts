@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
-import type { Prisma, Role } from '@prisma/client';
-import { prisma } from '@/lib/prisma';
+import type { Role, User } from '@/lib/types';
+import { countRows, deleteRows, getOne, updateRows } from '@/lib/supabase';
 import { clientIp, guard, logAudit, readJson } from '@/lib/audit';
 import { validatePassword, looksLikeSqlInjection, hasForbiddenContent, cleanText } from '@/lib/security';
 
@@ -10,7 +10,11 @@ const ROLES: Role[] = ['master_admin', 'editor', 'penulis', 'kontributor'];
 const err = (msg: string, status = 400) => NextResponse.json({ error: msg }, { status });
 
 async function masterAktifLain(excludeId: string): Promise<number> {
-  return prisma.user.count({ where: { role: 'master_admin', isActive: true, id: { not: excludeId } } });
+  return countRows('users', [
+    ['role', 'eq.master_admin'],
+    ['is_active', 'eq.true'],
+    ['id', `neq.${excludeId}`],
+  ]);
 }
 
 /** PATCH /api/admin/users/[id] { name?, role?, isActive?, password? } — hanya Master Admin. */
@@ -18,12 +22,12 @@ export async function PATCH(req: Request, { params }: Ctx) {
   const g = await guard(req, ['master_admin']);
   if (g.res) return g.res;
   const { id } = await params;
-  const target = await prisma.user.findUnique({ where: { id } });
+  const target = await getOne<User>('users', { conds: [['id', `eq.${id}`]] });
   if (!target) return err('Pengguna tidak ditemukan.', 404);
   const body = await readJson<Record<string, unknown>>(req);
   if (!body) return err('Data tidak valid.');
 
-  const data: Prisma.UserUpdateInput = {};
+  const data: Record<string, unknown> = {};
   if (typeof body.name === 'string') {
     const name = cleanText(body.name, 100);
     if (name.length < 2) return err('Nama minimal 2 karakter.');
@@ -37,8 +41,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
   }
   if (typeof body.isActive === 'boolean') data.isActive = body.isActive;
   if (typeof body.password === 'string') {
-    const targetUser = await prisma.user.findUnique({ where: { id: target.id }, select: { email: true, name: true } });
-    const vp = validatePassword(body.password, { email: targetUser?.email, name: targetUser?.name });
+    const vp = validatePassword(body.password, { email: target.email, name: target.name });
     if (!vp.ok) return err(vp.error || 'Kata sandi tidak valid.');
     data.passwordHash = await bcrypt.hash(body.password, 12);
     data.passwordChangedAt = new Date();
@@ -57,17 +60,20 @@ export async function PATCH(req: Request, { params }: Ctx) {
   // Reset kata sandi atau perubahan peran oleh admin lain mencabut sesi lama pengguna.
   const cabutSesi = target.id !== g.user.id && (typeof body.password === 'string' || (typeof body.role === 'string' && body.role !== target.role));
 
-  const user = await prisma.$transaction(async (tx) => {
-    const u = await tx.user.update({
-      where: { id: target.id },
-      data,
-      select: { id: true, name: true, email: true, role: true, isActive: true, createdAt: true },
-    });
-    if (cabutSesi || nextActive === false) {
-      await tx.session.deleteMany({ where: { userId: target.id } });
-    }
-    return u;
+  const [updated] = await updateRows<User>('users', [['id', `eq.${target.id}`]], data, {
+    select: 'id,name,email,role,is_active,created_at',
   });
+  if (cabutSesi || nextActive === false) {
+    await deleteRows('sessions', [['user_id', `eq.${target.id}`]]);
+  }
+  const user = {
+    id: updated.id,
+    name: updated.name,
+    email: updated.email,
+    role: updated.role,
+    isActive: updated.isActive,
+    createdAt: updated.createdAt,
+  };
   await logAudit({ userId: g.user.id, action: 'user_update', entity: 'user', entityId: target.id, ip: clientIp(req) });
   return NextResponse.json({ ok: true, user });
 }
@@ -78,18 +84,13 @@ export async function DELETE(req: Request, { params }: Ctx) {
   if (g.res) return g.res;
   const { id } = await params;
   if (id === g.user.id) return err('Anda tidak dapat menghapus akun sendiri.');
-  const target = await prisma.user.findUnique({ where: { id }, include: { _count: { select: { articles: true } } } });
+  const target = await getOne<User>('users', { conds: [['id', `eq.${id}`]] });
   if (!target) return err('Pengguna tidak ditemukan.', 404);
-  if (target.role === 'master_admin' && target.isActive) {
-    const lain = await masterAktifLain(target.id);
-    if (lain < 1 && target.id !== g.user.id) {
-      // Admin yang menghapus adalah master aktif, jadi masih ada 1 (dirinya). Aman.
-    }
-  }
-  if (target._count.articles > 0) {
+  const articles = await countRows('articles', [['author_id', `eq.${target.id}`]]);
+  if (articles > 0) {
     return err('Pengguna masih memiliki artikel. Nonaktifkan akun atau pindahkan artikel terlebih dahulu.');
   }
-  await prisma.user.delete({ where: { id: target.id } });
+  await deleteRows('users', [['id', `eq.${target.id}`]]);
   await logAudit({ userId: g.user.id, action: 'user_delete', entity: 'user', entityId: id, ip: clientIp(req) });
   return NextResponse.json({ ok: true });
 }

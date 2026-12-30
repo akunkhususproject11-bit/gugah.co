@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
-import { prisma } from '@/lib/prisma';
+import { getOne } from '@/lib/supabase';
+import type { User } from '@/lib/types';
 import { createSession } from '@/lib/auth';
 import { clientIp, logAudit } from '@/lib/audit';
 
@@ -60,7 +61,7 @@ export async function GET(req: Request) {
 
   if (!email || !emailVerified) return fail('google-email');
 
-  const user = await prisma.user.findUnique({ where: { email } });
+  const user = await getOne<User>('users', { conds: [['email', `eq.${email}`]] });
   if (!user || !user.isActive) {
     await logAudit({ action: 'login_google_gagal', entity: 'user', entityId: user?.id ?? email, ip });
     return fail('google-akun');

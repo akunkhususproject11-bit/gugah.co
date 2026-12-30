@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server';
-import type { Prisma } from '@prisma/client';
-import { prisma } from '@/lib/prisma';
+import { deleteRows, getOne, updateRows } from '@/lib/supabase';
 import { clientIp, guard, logAudit, readJson } from '@/lib/audit';
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -19,12 +18,12 @@ export async function PATCH(req: Request, { params }: Ctx) {
   const g = await guard(req, ['master_admin', 'editor']);
   if (g.res) return g.res;
   const { id } = await params;
-  const row = await prisma.placement.findUnique({ where: { id } });
+  const row = await getOne<{ id: string }>('placements', { conds: [['id', `eq.${id}`]] });
   if (!row) return err('Penempatan tidak ditemukan.', 404);
   const body = await readJson<Record<string, unknown>>(req);
   if (!body) return err('Data tidak valid.');
 
-  const data: Prisma.PlacementUpdateInput = {};
+  const data: Record<string, unknown> = {};
   if (typeof body.position === 'number' && Number.isFinite(body.position) && body.position >= 0) {
     data.position = Math.floor(body.position);
   }
@@ -36,7 +35,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
     const v = parseOpsional(body.endsAt);
     if (v !== undefined) data.endsAt = v;
   }
-  const updated = await prisma.placement.update({ where: { id }, data });
+  const [updated] = await updateRows('placements', [['id', `eq.${id}`]], data);
   await logAudit({ userId: g.user.id, action: 'placement_update', entity: 'placement', entityId: id, ip: clientIp(req) });
   return NextResponse.json({ ok: true, placement: updated });
 }
@@ -46,9 +45,9 @@ export async function DELETE(req: Request, { params }: Ctx) {
   const g = await guard(req, ['master_admin', 'editor']);
   if (g.res) return g.res;
   const { id } = await params;
-  const row = await prisma.placement.findUnique({ where: { id }, select: { id: true } });
+  const row = await getOne<{ id: string }>('placements', { select: 'id', conds: [['id', `eq.${id}`]] });
   if (!row) return err('Penempatan tidak ditemukan.', 404);
-  await prisma.placement.delete({ where: { id } });
+  await deleteRows('placements', [['id', `eq.${id}`]]);
   await logAudit({ userId: g.user.id, action: 'placement_delete', entity: 'placement', entityId: id, ip: clientIp(req) });
   return NextResponse.json({ ok: true });
 }

@@ -2,7 +2,7 @@
 
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
-import { prisma } from '@/lib/prisma';
+import { deleteRows, getOne, insertRows, updateRows } from '@/lib/supabase';
 import { getCurrentUser } from '@/lib/auth';
 import { isEditor, isMasterAdmin } from '@/lib/rbac';
 import { slugify } from '@/lib/slug';
@@ -35,16 +35,16 @@ export async function buatKategori(fd: FormData): Promise<void> {
   if (hasForbiddenContent(name) || hasForbiddenContent(slug)) selesai('/admin/kategori', 'Nama/slug mengandung tautan yang tidak diizinkan.', 'err');
   if (looksLikeSqlInjection(name) || looksLikeSqlInjection(slug)) selesai('/admin/kategori', 'Input tidak valid.', 'err');
   if (!slug) selesai('/admin/kategori', 'Slug tidak valid.', 'err');
-  const ada = await prisma.category.findUnique({ where: { slug }, select: { id: true } });
+  const ada = await getOne<{ id: string }>('categories', { select: 'id', conds: [['slug', `eq.${slug}`]] });
   if (ada) selesai('/admin/kategori', 'Slug kategori sudah dipakai.', 'err');
   const parentId = str(fd, 'parentId') || null;
   if (parentId) {
-    const p = await prisma.category.findUnique({ where: { id: parentId }, select: { id: true } });
+    const p = await getOne<{ id: string }>('categories', { select: 'id', conds: [['id', `eq.${parentId}`]] });
     if (!p) selesai('/admin/kategori', 'Kategori induk tidak ditemukan.', 'err');
   }
   const sortOrder = Number(str(fd, 'sortOrder')) || 0;
-  const c = await prisma.category.create({ data: { name, slug, parentId, sortOrder } });
-  await logAudit({ userId: user.id, action: 'category_create', entity: 'category', entityId: c.id });
+  const [c] = await insertRows<{ id: string }>('categories', [{ name, slug, parentId, sortOrder }]);
+  await logAudit({ userId: user.id, action: 'category_create', entity: 'category', entityId: c?.id ?? null });
   selesai('/admin/kategori', `Kategori "${name}" ditambahkan.`);
 }
 
@@ -56,9 +56,12 @@ export async function ubahKategori(fd: FormData): Promise<void> {
   if (!id) selesai('/admin/kategori', 'Data tidak valid.', 'err');
   if (name.length < 2) selesai('/admin/kategori', 'Nama kategori minimal 2 karakter.', 'err');
   if (!slug) selesai('/admin/kategori', 'Slug tidak valid.', 'err');
-  const kategori = await prisma.category.findUnique({ where: { id }, include: { children: { select: { id: true } } } });
+  const kategori = await getOne<{ id: string; children: { id: string }[] }>('categories', {
+    select: 'id,children:categories!categories_parent_id_fkey(id)',
+    conds: [['id', `eq.${id}`]],
+  });
   if (!kategori) selesai('/admin/kategori', 'Kategori tidak ditemukan.', 'err');
-  const bentrok = await prisma.category.findUnique({ where: { slug }, select: { id: true } });
+  const bentrok = await getOne<{ id: string }>('categories', { select: 'id', conds: [['slug', `eq.${slug}`]] });
   if (bentrok && bentrok.id !== id) selesai('/admin/kategori', 'Slug kategori sudah dipakai.', 'err');
   let parentId = str(fd, 'parentId') || null;
   if (parentId === id) selesai('/admin/kategori', 'Kategori tidak boleh menjadi induk dirinya sendiri.', 'err');
@@ -66,11 +69,11 @@ export async function ubahKategori(fd: FormData): Promise<void> {
     selesai('/admin/kategori', 'Kategori tidak boleh menjadi induk dari induknya sendiri.', 'err');
   }
   if (parentId) {
-    const p = await prisma.category.findUnique({ where: { id: parentId }, select: { id: true } });
+    const p = await getOne<{ id: string }>('categories', { select: 'id', conds: [['id', `eq.${parentId}`]] });
     if (!p) parentId = null;
   }
   const sortOrder = Number(str(fd, 'sortOrder')) || 0;
-  await prisma.category.update({ where: { id }, data: { name, slug, parentId, sortOrder } });
+  await updateRows('categories', [['id', `eq.${id}`]], { name, slug, parentId, sortOrder });
   await logAudit({ userId: user.id, action: 'category_update', entity: 'category', entityId: id });
   selesai('/admin/kategori', `Kategori "${name}" diperbarui.`);
 }
@@ -78,9 +81,9 @@ export async function ubahKategori(fd: FormData): Promise<void> {
 export async function hapusKategori(fd: FormData): Promise<void> {
   const user = await wajibEditor();
   const id = str(fd, 'id');
-  const kategori = await prisma.category.findUnique({ where: { id }, select: { id: true, name: true } });
+  const kategori = await getOne<{ id: string; name: string }>('categories', { select: 'id,name', conds: [['id', `eq.${id}`]] });
   if (!kategori) selesai('/admin/kategori', 'Kategori tidak ditemukan.', 'err');
-  await prisma.category.delete({ where: { id } });
+  await deleteRows('categories', [['id', `eq.${id}`]]);
   await logAudit({ userId: user.id, action: 'category_delete', entity: 'category', entityId: id });
   selesai('/admin/kategori', `Kategori "${kategori.name}" dihapus.`);
 }
@@ -88,9 +91,9 @@ export async function hapusKategori(fd: FormData): Promise<void> {
 export async function setujuiTag(fd: FormData): Promise<void> {
   const user = await wajibEditor();
   const id = str(fd, 'id');
-  const tag = await prisma.tag.findUnique({ where: { id }, select: { id: true, name: true } });
+  const tag = await getOne<{ id: string; name: string }>('tags', { select: 'id,name', conds: [['id', `eq.${id}`]] });
   if (!tag) selesai('/admin/kategori', 'Tag tidak ditemukan.', 'err');
-  await prisma.tag.update({ where: { id }, data: { proposed: false } });
+  await updateRows('tags', [['id', `eq.${id}`]], { proposed: false });
   await logAudit({ userId: user.id, action: 'tag_approve', entity: 'tag', entityId: id });
   selesai('/admin/kategori', `Tag "${tag.name}" disetujui dan tampil di artikel.`);
 }
@@ -98,9 +101,9 @@ export async function setujuiTag(fd: FormData): Promise<void> {
 export async function hapusTag(fd: FormData): Promise<void> {
   const user = await wajibEditor();
   const id = str(fd, 'id');
-  const tag = await prisma.tag.findUnique({ where: { id }, select: { id: true, name: true } });
+  const tag = await getOne<{ id: string; name: string }>('tags', { select: 'id,name', conds: [['id', `eq.${id}`]] });
   if (!tag) selesai('/admin/kategori', 'Tag tidak ditemukan.', 'err');
-  await prisma.tag.delete({ where: { id } });
+  await deleteRows('tags', [['id', `eq.${id}`]]);
   await logAudit({ userId: user.id, action: 'tag_delete', entity: 'tag', entityId: id });
   selesai('/admin/kategori', `Tag "${tag.name}" dihapus.`);
 }
@@ -115,9 +118,9 @@ export async function simpanHalaman(fd: FormData): Promise<void> {
   if (looksLikeSqlInjection(title) || looksLikeSqlInjection(slug)) selesai('/admin/halaman', 'Input tidak valid.', 'err');
   const body = sanitizeHtml(rawBody);
   if (!slug || title.length < 2) selesai('/admin/halaman', 'Judul halaman minimal 2 karakter.', 'err');
-  const page = await prisma.page.findUnique({ where: { slug }, select: { slug: true } });
+  const page = await getOne<{ slug: string }>('pages', { select: 'slug', conds: [['slug', `eq.${slug}`]] });
   if (!page) selesai('/admin/halaman', 'Halaman tidak ditemukan.', 'err');
-  await prisma.page.update({ where: { slug }, data: { title, body } });
+  await updateRows('pages', [['slug', `eq.${slug}`]], { title, body });
   await logAudit({ userId: user.id, action: 'page_update', entity: 'page', entityId: slug });
   selesai('/admin/halaman', `Halaman "${title}" disimpan.`);
 }

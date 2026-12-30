@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import QRCode from 'qrcode';
-import { prisma } from '@/lib/prisma';
+import { getOne, updateRows } from '@/lib/supabase';
+import type { User } from '@/lib/types';
 import { createSession, PENDING_2FA_COOKIE } from '@/lib/auth';
 import { clientIp, logAudit, readJson } from '@/lib/audit';
 import { encryptSecret, signValue } from '@/lib/crypto';
@@ -71,7 +72,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'Terlalu banyak percobaan. Coba lagi dalam 10 menit.' }, { status: 429 });
   }
 
-  const user = await prisma.user.findUnique({ where: { email } });
+  const user = await getOne<User>('users', { conds: [['email', `eq.${email}`]] });
 
   // Akun terkunci?
   if (user && user.lockedUntil && user.lockedUntil.getTime() > Date.now()) {
@@ -89,10 +90,7 @@ export async function POST(req: Request) {
     if (user) {
       const next = (user.failedLoginCount ?? 0) + 1;
       const lock = next >= 5 ? new Date(Date.now() + LOCK_MINUTES * 60 * 1000) : null;
-      await prisma.user.update({
-        where: { id: user.id },
-        data: { failedLoginCount: next, lockedUntil: lock },
-      });
+      await updateRows('users', [['id', `eq.${user.id}`]], { failedLoginCount: next, lockedUntil: lock });
       if (lock) {
         await logAudit({ userId: user.id, action: 'login_lockout', entity: 'user', entityId: user.id, ip });
       }
@@ -102,9 +100,10 @@ export async function POST(req: Request) {
   }
 
   // Reset penghitung gagal.
-  await prisma.user.update({
-    where: { id: user!.id },
-    data: { failedLoginCount: 0, lockedUntil: null, lastLoginAt: new Date() },
+  await updateRows('users', [['id', `eq.${user!.id}`]], {
+    failedLoginCount: 0,
+    lockedUntil: null,
+    lastLoginAt: new Date(),
   });
   attempts.delete(key);
 
@@ -119,7 +118,7 @@ export async function POST(req: Request) {
   let setup = false;
   if (!user!.totpSecret) {
     secretPlain = generateTotpSecret();
-    await prisma.user.update({ where: { id: user!.id }, data: { totpSecret: encryptSecret(secretPlain) } });
+    await updateRows('users', [['id', `eq.${user!.id}`]], { totpSecret: encryptSecret(secretPlain) });
     setup = true;
   }
 

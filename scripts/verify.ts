@@ -2,7 +2,7 @@
 import { readFileSync, existsSync } from 'node:fs';
 import { totpCode } from '../lib/totp';
 import { decryptSecret } from '../lib/crypto';
-import { prisma } from '../lib/prisma';
+import { deleteRows, getOne, getRows } from '../lib/supabase';
 
 const BASE = process.env.BASE_URL || 'http://localhost:3000';
 let pass = 0;
@@ -50,7 +50,7 @@ async function login(email: string, password: string): Promise<string> {
     const pending = cookiesFrom(r.res);
     let secret = r.data.secret as string | undefined;
     if (!secret) {
-      const u = await prisma.user.findUnique({ where: { email } });
+      const u = await getOne<{ totpSecret: string | null }>('users', { select: 'totp_secret', conds: [['email', `eq.${email}`]] });
       secret = decryptSecret(u!.totpSecret!);
     }
     const code = totpCode(secret!, Math.floor(Date.now() / 1000 / 30));
@@ -171,9 +171,9 @@ async function main() {
   });
   check('penulis membuat draf → 201', pCreate.res.status === 201 && pCreate.data.id);
   const testArtId = pCreate.data.id as string;
-  const saved = await prisma.article.findUnique({ where: { id: testArtId } });
+  const saved = await getOne<{ body: string }>('articles', { conds: [['id', `eq.${testArtId}`]] });
   check('XSS script dibersihkan dari body', Boolean(saved && !saved.body.includes('<script')));
-  const tagRow = await prisma.tag.findUnique({ where: { slug: 'taguijibaru' } });
+  const tagRow = await getOne<{ proposed: boolean }>('tags', { conds: [['slug', 'eq.taguijibaru']] });
   check('tag baru usulan penulis berstatus proposed', Boolean(tagRow && tagRow.proposed === true));
   const pPub = await api(`/api/admin/articles/${testArtId}`, { method: 'PATCH', cookie: penulisCookie, json: { action: 'publish', categoryId: null } });
   check('penulis dilarang menerbitkan → 403', pPub.res.status === 403);
@@ -191,16 +191,16 @@ async function main() {
   const ePub = await api(`/api/admin/articles/${testArtId}`, {
     method: 'PATCH',
     cookie: editorCookie,
-    json: { action: 'publish', categoryId: (await prisma.category.findUnique({ where: { slug: 'nasional' } }))!.id },
+    json: { action: 'publish', categoryId: (await getOne<{ id: string }>('categories', { select: 'id', conds: [['slug', 'eq.nasional']] }))!.id },
   });
   check('editor menerbitkan artikel review → published', ePub.res.status === 200 && ePub.data.article.status === 'published' && Boolean(ePub.data.article.publishedAt));
   const eCorrect = await api(`/api/admin/articles/${testArtId}`, { method: 'PATCH', cookie: editorCookie, json: { action: 'correct', note: 'Koreksi uji ejaan', title: '[TEST] Artikel uji penulis revisi koreksi' } });
   check('editor koreksi artikel terbit + catatan', eCorrect.res.status === 200);
-  const revs = await prisma.revision.findMany({ where: { articleId: testArtId }, orderBy: { createdAt: 'desc' } });
+  const revs = await getRows<{ id: string; note: string }>('revisions', { conds: [['article_id', `eq.${testArtId}`]], order: 'created_at.desc' });
   check('riwayat revisi mencatat catatan koreksi', revs.some((r) => r.note === 'Koreksi uji ejaan'));
   const eArchive = await api(`/api/admin/articles/${testArtId}`, { method: 'PATCH', cookie: editorCookie, json: { action: 'archive' } });
   check('editor arsipkan artikel → archived', eArchive.res.status === 200 && eArchive.data.article.status === 'archived');
-  const eCreate2 = await api('/api/admin/articles', { method: 'POST', cookie: editorCookie, json: { title: '[TEST] Artikel jadwal', body: '<p>Isi artikel uji penjadwalan yang cukup panjang untuk lolos validasi.</p>', categoryId: (await prisma.category.findUnique({ where: { slug: 'politik' } }))!.id } });
+  const eCreate2 = await api('/api/admin/articles', { method: 'POST', cookie: editorCookie, json: { title: '[TEST] Artikel jadwal', body: '<p>Isi artikel uji penjadwalan yang cukup panjang untuk lolos validasi.</p>', categoryId: (await getOne<{ id: string }>('categories', { select: 'id', conds: [['slug', 'eq.politik']] }))!.id } });
   const art2 = eCreate2.data.id as string;
   const eSubmit2 = await api(`/api/admin/articles/${art2}`, { method: 'PATCH', cookie: editorCookie, json: { action: 'submit' } });
   check('editor ajukan review artikel sendiri', eSubmit2.data?.article?.status === 'review');
@@ -217,7 +217,7 @@ async function main() {
   check('login master admin dengan 2FA', Boolean(adminCookie));
   const aDel = await api(`/api/admin/articles/${testArtId}`, { method: 'DELETE', cookie: adminCookie });
   check('master admin hapus permanen artikel', aDel.res.status === 200);
-  const gone = await prisma.article.findUnique({ where: { id: testArtId } });
+  const gone = await getOne<{ id: string }>('articles', { select: 'id', conds: [['id', `eq.${testArtId}`]] });
   check('artikel terhapus dari database', gone === null);
 
   console.log('== CMS: penempatan ==');
@@ -227,9 +227,9 @@ async function main() {
   check('penulis tidak boleh kelola penempatan → 403', penPl.res.status === 403);
   const plList = await api('/api/admin/placements?type=headline', { cookie: editorCookie });
   check('editor melihat 4 headline', plList.res.status === 200 && plList.data.items.length === 4);
-  const plFull = await api('/api/admin/placements', { method: 'POST', cookie: editorCookie, json: { type: 'headline', articleId: (await prisma.article.findUnique({ where: { slug: 'bi-ekonomi-indonesia-tetap-solid-di-2026' } }))!.id } });
+  const plFull = await api('/api/admin/placements', { method: 'POST', cookie: editorCookie, json: { type: 'headline', articleId: (await getOne<{ id: string }>('articles', { select: 'id', conds: [['slug', 'eq.bi-ekonomi-indonesia-tetap-solid-di-2026']] }))!.id } });
   check('headline ke-5 ditolak → 400', plFull.res.status === 400);
-  const biId = (await prisma.article.findUnique({ where: { slug: 'bi-ekonomi-indonesia-tetap-solid-di-2026' } }))!.id;
+  const biId = (await getOne<{ id: string }>('articles', { select: 'id', conds: [['slug', 'eq.bi-ekonomi-indonesia-tetap-solid-di-2026']] }))!.id;
   const plAdd = await api('/api/admin/placements', { method: 'POST', cookie: editorCookie, json: { type: 'breaking', articleId: biId } });
   check('tambah breaking → 201', plAdd.res.status === 201);
   const plId = plAdd.data.placement.id as string;
@@ -261,7 +261,7 @@ async function main() {
   const kCreate = await api('/api/admin/articles', { method: 'POST', cookie: kontribCookie, json: { title: '[TEST] Draf kontributor', body: '<p>Draf kontributor untuk uji unggah foto.</p>', tags: ['TagKontributorBaru'] } });
   check('kontributor membuat draf', kCreate.res.status === 201);
   const kArtId = kCreate.data.id as string;
-  const kTag = await prisma.tag.findUnique({ where: { slug: 'tagkontributorbaru' } });
+  const kTag = await getOne<{ id: string }>('tags', { select: 'id', conds: [['slug', 'eq.tagkontributorbaru']] });
   check('kontributor tidak dapat membuat tag baru', kTag === null);
   const upNoArticle = new FormData();
   upNoArticle.set('file', new Blob([png], { type: 'image/jpeg' }), 'uji.jpg');
@@ -293,7 +293,7 @@ async function main() {
   check('password lemah ditolak → 400', uWeak.res.status === 400);
   const uPatch = await api(`/api/admin/users/${uId}`, { method: 'PATCH', cookie: adminCookie, json: { role: 'editor', isActive: false } });
   check('master admin ubah peran & nonaktifkan', uPatch.res.status === 200 && uPatch.data.user.role === 'editor' && uPatch.data.user.isActive === false);
-  const adminSelf = await prisma.user.findUnique({ where: { email: 'admin@gugah.co' } });
+  const adminSelf = await getOne<{ id: string }>('users', { select: 'id', conds: [['email', 'eq.admin@gugah.co']] });
   const uDemote = await api(`/api/admin/users/${adminSelf!.id}`, { method: 'PATCH', cookie: adminCookie, json: { role: 'editor' } });
   check('master admin aktif terakhir tidak bisa diturunkan → 400', uDemote.res.status === 400);
   const uDel = await api(`/api/admin/users/${uId}`, { method: 'DELETE', cookie: adminCookie });
@@ -312,18 +312,16 @@ async function main() {
   check('penulis ke /admin/penempatan → redirect', kAdminPage.status >= 300 && kAdminPage.status < 400);
 
   // Bersihkan sisa data uji
-  await prisma.article.deleteMany({ where: { title: { startsWith: '[TEST]' } } });
-  await prisma.media.deleteMany({ where: { alt: 'uji' } });
-  await prisma.tag.deleteMany({ where: { slug: { in: ['taguijibaru'] } } });
-  await prisma.user.deleteMany({ where: { email: { in: ['lemah@gugah.co', 'uji.kontributor@gugah.co'] } } });
+  await deleteRows('articles', [['title', 'ilike.[TEST]*']]);
+  await deleteRows('media', [['alt', 'eq.uji']]);
+  await deleteRows('tags', [['slug', 'in.(taguijibaru)']]);
+  await deleteRows('users', [['email', 'in.(lemah@gugah.co,uji.kontributor@gugah.co)']]);
 
   console.log(`\nSelesai: ${pass} lulus, ${fail} gagal.`);
-  await prisma.$disconnect();
   process.exit(fail ? 1 : 0);
 }
 
-main().catch(async (e) => {
+main().catch((e) => {
   console.error('ERROR VERIFIKASI:', e);
-  await prisma.$disconnect();
   process.exit(1);
 });

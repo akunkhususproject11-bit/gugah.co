@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
-import type { ArticleStatus, Prisma } from '@prisma/client';
-import { prisma } from '@/lib/prisma';
+import type { ArticleStatus } from '@/lib/types';
+import { countRows, getRows, type Cond } from '@/lib/supabase';
 import { getCurrentUser } from '@/lib/auth';
 import { isEditor, STATUS_LABEL } from '@/lib/rbac';
 import { formatTanggalWaktu } from '@/lib/format';
@@ -22,29 +22,31 @@ export default async function AdminArtikelPage({ searchParams }: Props) {
   const q = (sp.q ?? '').trim().slice(0, 80);
   const page = Math.max(1, Number(sp.page) || 1);
 
-  const where: Prisma.ArticleWhereInput = {};
-  if (!isEditor(user.role)) where.authorId = user.id;
-  if (status) where.status = status;
-  if (q) where.OR = [{ title: { contains: q, mode: 'insensitive' } }, { slug: { contains: q, mode: 'insensitive' } }];
+  const conds: Cond[] = [];
+  if (!isEditor(user.role)) conds.push(['author_id', `eq.${user.id}`]);
+  if (status) conds.push(['status', `eq.${status}`]);
+  const qs2 = q.replace(/[,()*]/g, ' ').trim();
+  if (qs2) conds.push(['or', `(title.ilike.*${qs2}*,slug.ilike.*${qs2}*)`]);
 
   const [total, items] = await Promise.all([
-    prisma.article.count({ where }),
-    prisma.article.findMany({
-      where,
-      orderBy: { updatedAt: 'desc' },
-      skip: (page - 1) * PER_PAGE,
-      take: PER_PAGE,
-      select: {
-        id: true,
-        slug: true,
-        title: true,
-        status: true,
-        publishedAt: true,
-        updatedAt: true,
-        category: { select: { name: true } },
-        author: { select: { name: true } },
-        editor: { select: { name: true } },
-      },
+    countRows('articles', conds),
+    getRows<{
+      id: string;
+      slug: string;
+      title: string;
+      status: ArticleStatus;
+      publishedAt: Date | null;
+      updatedAt: Date;
+      category: { name: string } | null;
+      author: { name: string };
+      editor: { name: string } | null;
+    }>('articles', {
+      conds,
+      order: 'updated_at.desc',
+      limit: PER_PAGE,
+      offset: (page - 1) * PER_PAGE,
+      select:
+        'id,slug,title,status,published_at,updated_at,category:categories!articles_category_id_fkey(name),author:users!articles_author_id_fkey(name),editor:users!articles_editor_id_fkey(name)',
     }),
   ]);
   const pages = Math.max(1, Math.ceil(total / PER_PAGE));

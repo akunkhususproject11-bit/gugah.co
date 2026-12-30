@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
-import { prisma } from '@/lib/prisma';
+import { getRows } from '@/lib/supabase';
+import type { ArticleStatus, PlacementType } from '@/lib/types';
 import { getCurrentUser } from '@/lib/auth';
 import { isEditor } from '@/lib/rbac';
 import { PlacementManager, type PlacementItem } from '@/components/admin/PlacementManager';
@@ -14,19 +15,30 @@ export default async function AdminPenempatanPage() {
   if (!isEditor(user.role)) redirect('/admin');
 
   const [placements, articles, categories] = await Promise.all([
-    prisma.placement.findMany({
-      orderBy: [{ type: 'asc' }, { position: 'asc' }, { createdAt: 'asc' }],
-      include: {
-        article: { select: { id: true, title: true, slug: true, status: true } },
-        category: { select: { id: true, name: true } },
-      },
+    getRows<{
+      id: string;
+      type: PlacementType;
+      position: number;
+      startsAt: Date | null;
+      endsAt: Date | null;
+      articleId: string | null;
+      categoryId: string | null;
+      article: { id: string; title: string; slug: string; status: ArticleStatus } | null;
+      category: { id: string; name: string } | null;
+    }>('placements', {
+      order: 'type.asc,position.asc,created_at.asc',
+      select:
+        'id,type,position,starts_at,ends_at,article_id,category_id,article:articles!placements_article_id_fkey(id,title,slug,status),category:categories!placements_category_id_fkey(id,name)',
     }),
-    prisma.article.findMany({
-      where: { status: { in: ['published', 'scheduled'] } },
-      orderBy: { publishedAt: 'desc' },
-      select: { id: true, title: true, status: true, categoryId: true },
+    getRows<{ id: string; title: string; status: ArticleStatus; categoryId: string | null }>('articles', {
+      conds: [['status', 'in.(published,scheduled)']],
+      order: 'published_at.desc',
+      select: 'id,title,status,category_id',
     }),
-    prisma.category.findMany({ orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }], select: { id: true, name: true } }),
+    getRows<{ id: string; name: string }>('categories', {
+      order: 'sort_order.asc,name.asc',
+      select: 'id,name',
+    }),
   ]);
 
   const initial: PlacementItem[] = placements.map((p) => ({

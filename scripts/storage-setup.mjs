@@ -1,23 +1,24 @@
 // Siapkan Supabase Storage dan unggah gambar bawaan storage/media ke bucket.
-// Jalankan setelah .env berisi SUPABASE_URL dan SUPABASE_SERVICE_ROLE_KEY (atau pakai kunci secret baru).
+// Jalankan setelah .env berisi VITE_SUPABASE_URL dan VITE_SUPABASE_ANON_KEY.
 // Pemakaian: npm run storage:setup
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 
 if (process.loadEnvFile) process.loadEnvFile('.env');
 
-const SUPABASE_URL = (process.env.SUPABASE_URL || '').replace(/\/+$/, '');
-const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+const SUPABASE_URL = (process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL || '').replace(/\/+$/, '');
+const ANON_KEY =
+  process.env.VITE_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '';
 const BUCKET = process.env.SUPABASE_MEDIA_BUCKET || 'media';
 
-if (!SUPABASE_URL || !SERVICE_KEY) {
-  console.error('Isi SUPABASE_URL dan SUPABASE_SERVICE_ROLE_KEY di .env terlebih dahulu.');
+if (!SUPABASE_URL || !ANON_KEY) {
+  console.error('Isi VITE_SUPABASE_URL dan VITE_SUPABASE_ANON_KEY di .env terlebih dahulu.');
   process.exit(1);
 }
 
 function authHeaders() {
-  const headers = { apikey: SERVICE_KEY };
-  if (SERVICE_KEY.startsWith('eyJ')) headers.Authorization = `Bearer ${SERVICE_KEY}`;
+  const headers = { apikey: ANON_KEY };
+  if (ANON_KEY.startsWith('eyJ')) headers.Authorization = `Bearer ${ANON_KEY}`;
   return headers;
 }
 

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
-import { prisma } from '@/lib/prisma';
+import { getOne, updateRows } from '@/lib/supabase';
+import type { User } from '@/lib/types';
 import { createSession, PENDING_2FA_COOKIE } from '@/lib/auth';
 import { clientIp, logAudit, readJson } from '@/lib/audit';
 import { decryptSecret, verifySigned } from '@/lib/crypto';
@@ -51,7 +52,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'Terlalu banyak kode salah. Coba lagi beberapa menit.' }, { status: 429 });
   }
 
-  const user = await prisma.user.findUnique({ where: { id: userId } });
+  const user = await getOne<User>('users', { conds: [['id', `eq.${userId}`]] });
   if (!user || !user.isActive || !PERLU_2FA.has(user.role) || !user.totpSecret) {
     return NextResponse.json({ error: 'Akun tidak valid.' }, { status: 401 });
   }
@@ -68,18 +69,16 @@ export async function POST(req: Request) {
   if (!ok) {
     if (!row || row.reset < Date.now()) gagalMap.set(userId, { count: 1, reset: Date.now() + WINDOW_MS });
     else row.count++;
-    await prisma.user.update({
-      where: { id: user.id },
-      data: { failedLoginCount: { increment: 1 } },
-    });
+    await updateRows('users', [['id', `eq.${user.id}`]], { failedLoginCount: user.failedLoginCount + 1 });
     await logAudit({ userId: user.id, action: 'login_2fa_gagal', entity: 'user', entityId: user.id, ip });
     return NextResponse.json({ error: 'Kode 2FA salah atau kedaluwarsa.' }, { status: 401 });
   }
 
   gagalMap.delete(userId);
-  await prisma.user.update({
-    where: { id: user.id },
-    data: { failedLoginCount: 0, lockedUntil: null, lastLoginAt: new Date() },
+  await updateRows('users', [['id', `eq.${user.id}`]], {
+    failedLoginCount: 0,
+    lockedUntil: null,
+    lastLoginAt: new Date(),
   });
   await createSession(user.id);
   await logAudit({ userId: user.id, action: 'login', entity: 'user', entityId: user.id, ip });

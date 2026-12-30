@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
-import type { ArticleStatus, Prisma } from '@prisma/client';
-import { prisma } from '@/lib/prisma';
+import type { ArticleStatus } from '@/lib/types';
+import { getOne, getRows, type Cond } from '@/lib/supabase';
 import { getCurrentUser } from '@/lib/auth';
 import { canViewArticle, isEditor } from '@/lib/rbac';
 import { ArticleEditor, type EditorRevision } from '@/components/admin/ArticleEditor';
@@ -10,43 +10,72 @@ export const metadata: Metadata = { title: 'Edit Artikel' };
 
 type Props = { params: Promise<{ id: string }> };
 
+type EditArticle = {
+  id: string;
+  slug: string;
+  title: string;
+  excerpt: string;
+  body: string;
+  status: ArticleStatus;
+  categoryId: string | null;
+  coverMediaId: string | null;
+  publishedAt: Date | null;
+  updatedAt: Date;
+  authorId: string;
+  author: { id: string; name: string };
+  editor: { name: string } | null;
+  tags: { tag: { name: string } }[];
+};
+
 export default async function EditArtikelPage({ params }: Props) {
   const user = await getCurrentUser();
   if (!user) redirect('/admin/masuk');
   const { id } = await params;
-  const article = await prisma.article.findUnique({
-    where: { id },
-    include: {
-      category: { select: { id: true } },
-      author: { select: { id: true, name: true } },
-      editor: { select: { name: true } },
-      tags: { include: { tag: { select: { name: true } } } },
-      revisions: { orderBy: { createdAt: 'desc' }, take: 30, include: { user: { select: { name: true } } } },
-    },
+  const article = await getOne<EditArticle>('articles', {
+    select:
+      'id,slug,title,excerpt,body,status,category_id,cover_media_id,published_at,updated_at,author_id,author:users!articles_author_id_fkey(id,name),editor:users!articles_editor_id_fkey(name),tags:article_tags(tag:tags!article_tags_tag_id_fkey(name))',
+    conds: [['id', `eq.${id}`]],
   });
   if (!article) notFound();
   if (!canViewArticle(user, article)) notFound();
 
-  const [categories, media] = await Promise.all([
-    prisma.category.findMany({ orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }], select: { id: true, name: true } }),
-    prisma.media.findMany({
-      where: isEditor(user.role) ? {} : { OR: [{ uploadedBy: user.id }, { articleId: article.id }] },
-      orderBy: { createdAt: 'desc' },
-      take: 300,
-      select: { id: true, key: true, alt: true, credit: true },
+  const mediaConds: Cond[] = isEditor(user.role)
+    ? []
+    : [
+        ['or', `(uploaded_by.eq.${user.id},article_id.eq.${article.id})`],
+      ];
+  const [categories, media, revisionsRaw] = await Promise.all([
+    getRows<{ id: string; name: string }>('categories', {
+      order: 'sort_order.asc,name.asc',
+      select: 'id,name',
+    }),
+    getRows<{ id: string; key: string; alt: string; credit: string }>('media', {
+      conds: mediaConds,
+      order: 'created_at.desc',
+      limit: 300,
+      select: 'id,key,alt,credit',
+    }),
+    getRows<{
+      id: string;
+      note: string;
+      createdAt: Date;
+      snapshot: { status?: string } | null;
+      user: { name: string };
+    }>('revisions', {
+      select: 'id,note,created_at,snapshot,user:users!revisions_user_id_fkey(name)',
+      conds: [['article_id', `eq.${article.id}`]],
+      order: 'created_at.desc',
+      limit: 30,
     }),
   ]);
 
-  const revisions: EditorRevision[] = article.revisions.map((r) => {
-    const snap = r.snapshot as { status?: string };
-    return {
-      id: r.id,
-      note: r.note,
-      userName: r.user.name,
-      createdAt: r.createdAt.toISOString(),
-      status: snap?.status ?? article.status,
-    };
-  });
+  const revisions: EditorRevision[] = revisionsRaw.map((r) => ({
+    id: r.id,
+    note: r.note,
+    userName: r.user.name,
+    createdAt: r.createdAt.toISOString(),
+    status: r.snapshot?.status ?? article.status,
+  }));
 
   return (
     <>

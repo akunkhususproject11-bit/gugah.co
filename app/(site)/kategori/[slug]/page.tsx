@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { prisma } from '@/lib/prisma';
+import { getOne } from '@/lib/supabase';
+import type { Category } from '@/lib/types';
 import { listPublished } from '@/lib/queries';
 import { ArticleGrid, Pager } from '@/components/site/ListParts';
 
@@ -11,7 +12,7 @@ type Props = {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
-  const cat = await prisma.category.findUnique({ where: { slug } });
+  const cat = await getOne<Category>('categories', { conds: [['slug', `eq.${slug}`]] });
   if (!cat) return { title: 'Kategori tidak ditemukan' };
   return {
     title: `Berita ${cat.name}`,
@@ -24,7 +25,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function KategoriPage({ params, searchParams }: Props) {
   const { slug } = await params;
   const sp = await searchParams;
-  const cat = await prisma.category.findUnique({ where: { slug } });
+  const cat = await getOne<Category>('categories', { conds: [['slug', `eq.${slug}`]] });
   if (!cat) notFound();
   const page = Number(sp.page) || 1;
   const data = await listPublished({ categoryId: cat.id, page, perPage: 9 });

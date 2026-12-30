@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
-import { prisma } from '@/lib/prisma';
+import { getRows } from '@/lib/supabase';
+import type { Tag } from '@/lib/types';
 import { getCurrentUser } from '@/lib/auth';
 import { isEditor } from '@/lib/rbac';
 import { buatKategori, hapusKategori, hapusTag, setujuiTag, ubahKategori } from '@/app/admin/actions';
@@ -16,16 +17,34 @@ export default async function AdminKategoriPage({ searchParams }: Props) {
   if (!isEditor(user.role)) redirect('/admin');
   const sp = await searchParams;
 
-  const [categories, tags] = await Promise.all([
-    prisma.category.findMany({
-      orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
-      include: { parent: { select: { name: true } }, _count: { select: { articles: true, children: true } } },
+  const [catRows, tagRows] = await Promise.all([
+    getRows<{
+      id: string;
+      name: string;
+      slug: string;
+      parentId: string | null;
+      sortOrder: number;
+      parent: { name: string } | null;
+      articles: { id: string }[];
+      children: { id: string }[];
+    }>('categories', {
+      order: 'sort_order.asc,name.asc',
+      select:
+        'id,name,slug,parent_id,sort_order,parent:categories!categories_parent_id_fkey(name),articles:articles!articles_category_id_fkey(id),children:categories!categories_parent_id_fkey(id)',
     }),
-    prisma.tag.findMany({
-      orderBy: [{ proposed: 'desc' }, { name: 'asc' }],
-      include: { _count: { select: { articles: true } } },
+    getRows<Tag & { articles: { articleId: string }[] }>('tags', {
+      order: 'proposed.desc,name.asc',
+      select: '*,articles:article_tags(article_id)',
     }),
   ]);
+  const categories = catRows.map(({ articles, children, ...c }) => ({
+    ...c,
+    _count: { articles: articles?.length ?? 0, children: children?.length ?? 0 },
+  }));
+  const tags = tagRows.map(({ articles, ...t }) => ({
+    ...t,
+    _count: { articles: articles?.length ?? 0 },
+  }));
 
   const induk = categories.filter((c) => !c.parentId);
   const usulan = tags.filter((t) => t.proposed);

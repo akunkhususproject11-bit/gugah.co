@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState, type FormEvent } from 'react';
-import type { ArticleStatus } from '@prisma/client';
+import type { ArticleStatus } from '@/lib/types';
 import { STATUS_LABEL, TYPE_LABEL } from '@/lib/rbac';
 import { formatTanggalWaktu } from '@/lib/format';
 import { Icon, type IconName } from './Icon';

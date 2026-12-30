@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
-import { prisma } from '@/lib/prisma';
+import { getRows, type Cond } from '@/lib/supabase';
+import type { Category } from '@/lib/types';
 import { getCurrentUser } from '@/lib/auth';
 import { isEditor } from '@/lib/rbac';
 import { ArticleEditor } from '@/components/admin/ArticleEditor';
@@ -10,13 +11,14 @@ export const metadata: Metadata = { title: 'Tulis Artikel' };
 export default async function ArtikelBaruPage() {
   const user = await getCurrentUser();
   if (!user) redirect('/admin/masuk');
+  const mediaConds: Cond[] = isEditor(user.role) ? [] : [['uploaded_by', `eq.${user.id}`]];
   const [categories, media] = await Promise.all([
-    prisma.category.findMany({ orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }], select: { id: true, name: true } }),
-    prisma.media.findMany({
-      where: isEditor(user.role) ? {} : { uploadedBy: user.id },
-      orderBy: { createdAt: 'desc' },
-      take: 200,
-      select: { id: true, key: true, alt: true, credit: true },
+    getRows<{ id: string; name: string }>('categories', { order: 'sort_order.asc,name.asc', select: 'id,name' }),
+    getRows<{ id: string; key: string; alt: string; credit: string }>('media', {
+      conds: mediaConds,
+      order: 'created_at.desc',
+      limit: 200,
+      select: 'id,key,alt,credit',
     }),
   ]);
   return (

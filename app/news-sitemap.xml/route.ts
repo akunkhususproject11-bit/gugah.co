@@ -1,4 +1,4 @@
-import { prisma } from '@/lib/prisma';
+import { getRows } from '@/lib/supabase';
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000';
 
@@ -12,11 +12,19 @@ export const dynamic = 'force-dynamic';
 export async function GET() {
   const now = new Date();
   const since = new Date(now.getTime() - 48 * 3600 * 1000);
-  const articles = await prisma.article.findMany({
-    where: { status: { in: ['published', 'scheduled'] }, publishedAt: { lte: now, gte: since } },
-    orderBy: { publishedAt: 'desc' },
-    select: { slug: true, title: true, publishedAt: true, category: { select: { name: true } } },
-    take: 1000,
+  const articles = await getRows<{
+    slug: string;
+    title: string;
+    publishedAt: Date | null;
+    category: { name: string } | null;
+  }>('articles', {
+    conds: [
+      ['status', 'in.(published,scheduled)'],
+      ['and', `(published_at.lte.${now.toISOString()},published_at.gte.${since.toISOString()})`],
+    ],
+    order: 'published_at.desc',
+    select: 'slug,title,published_at,category:categories!articles_category_id_fkey(name)',
+    limit: 1000,
   });
   const urls = articles
     .map(

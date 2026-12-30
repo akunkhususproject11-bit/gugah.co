@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import type { ArticleStatus, Prisma, Role } from '@prisma/client';
-import { prisma } from '@/lib/prisma';
+import type { ArticleStatus, Role } from '@/lib/types';
+import { countRows, getOne, getRows, insertRows, type Cond } from '@/lib/supabase';
 import { clientIp, guard, logAudit, readJson } from '@/lib/audit';
 import { isEditor } from '@/lib/rbac';
 import { sanitizeHtml, plainText } from '@/lib/sanitize';
@@ -9,6 +9,9 @@ import { hasForbiddenContent, looksLikeSqlInjection } from '@/lib/security';
 import { saveRevision, statusSnapshot, syncTags } from '@/lib/articles';
 
 const STATUSES: ArticleStatus[] = ['draft', 'review', 'scheduled', 'published', 'archived'];
+
+const ADMIN_LIST_SELECT =
+  'id,slug,title,status,published_at,updated_at,category:categories!articles_category_id_fkey(name),author:users!articles_author_id_fkey(name),editor:users!articles_editor_id_fkey(name)';
 
 /** GET /api/admin/articles?status=&q=&page= — daftar artikel sesuai peran. */
 export async function GET(req: Request) {
@@ -21,29 +24,20 @@ export async function GET(req: Request) {
   const page = Math.max(1, Number(url.searchParams.get('page')) || 1);
   const perPage = 20;
 
-  const where: Prisma.ArticleWhereInput = {};
-  if (!isEditor(user.role)) where.authorId = user.id;
-  if (STATUSES.includes(status as ArticleStatus)) where.status = status as ArticleStatus;
-  if (q) where.OR = [{ title: { contains: q, mode: 'insensitive' } }, { slug: { contains: q, mode: 'insensitive' } }];
+  const conds: Cond[] = [];
+  if (!isEditor(user.role)) conds.push(['author_id', `eq.${user.id}`]);
+  if (STATUSES.includes(status as ArticleStatus)) conds.push(['status', `eq.${status}`]);
+  const qs = q.replace(/[,()*]/g, ' ').trim();
+  if (qs) conds.push(['or', `(title.ilike.*${qs}*,slug.ilike.*${qs}*)`]);
 
   const [total, items] = await Promise.all([
-    prisma.article.count({ where }),
-    prisma.article.findMany({
-      where,
-      orderBy: { updatedAt: 'desc' },
-      skip: (page - 1) * perPage,
-      take: perPage,
-      select: {
-        id: true,
-        slug: true,
-        title: true,
-        status: true,
-        publishedAt: true,
-        updatedAt: true,
-        category: { select: { name: true } },
-        author: { select: { name: true } },
-        editor: { select: { name: true } },
-      },
+    countRows('articles', conds),
+    getRows('articles', {
+      select: ADMIN_LIST_SELECT,
+      conds,
+      order: 'updated_at.desc',
+      limit: perPage,
+      offset: (page - 1) * perPage,
     }),
   ]);
   return NextResponse.json({ items, total, page, pages: Math.max(1, Math.ceil(total / perPage)), perPage });
@@ -80,13 +74,13 @@ export async function POST(req: Request) {
 
   let categoryId: string | null = null;
   if (typeof body.categoryId === 'string' && body.categoryId) {
-    const cat = await prisma.category.findUnique({ where: { id: body.categoryId }, select: { id: true } });
+    const cat = await getOne<{ id: string }>('categories', { select: 'id', conds: [['id', `eq.${body.categoryId}`]] });
     if (!cat) return NextResponse.json({ error: 'Kategori tidak ditemukan.' }, { status: 400 });
     categoryId = cat.id;
   }
   let coverMediaId: string | null = null;
   if (typeof body.coverMediaId === 'string' && body.coverMediaId) {
-    const m = await prisma.media.findUnique({ where: { id: body.coverMediaId }, select: { id: true } });
+    const m = await getOne<{ id: string }>('media', { select: 'id', conds: [['id', `eq.${body.coverMediaId}`]] });
     if (!m) return NextResponse.json({ error: 'Media sampul tidak ditemukan.' }, { status: 400 });
     coverMediaId = m.id;
   }
@@ -95,16 +89,22 @@ export async function POST(req: Request) {
   for (const t of tags) {
     if (hasForbiddenContent(t)) return NextResponse.json({ error: 'Tag mengandung tautan yang tidak diizinkan.' }, { status: 400 });
   }
-  const slug = await uniqueSlug(title, async (s) => Boolean(await prisma.article.findUnique({ where: { slug: s }, select: { id: true } })));
+  const slug = await uniqueSlug(title, async (s) =>
+    Boolean(await getOne<{ id: string }>('articles', { select: 'id', conds: [['slug', `eq.${s}`]] }))
+  );
 
-  const article = await prisma.$transaction(async (tx) => {
-    const a = await tx.article.create({
-      data: { slug, title, excerpt, body: isi, status: 'draft', categoryId, authorId: user.id, coverMediaId },
-    });
-    await syncTags(a.id, tags, user.role as Role, tx);
-    await saveRevision(tx, a.id, user.id, statusSnapshot(a), 'Draf dibuat');
-    return a;
-  });
+  const [article] = await insertRows<{
+    id: string;
+    slug: string;
+    title: string;
+    excerpt: string;
+    body: string;
+    status: ArticleStatus;
+  }>('articles', [
+    { slug, title, excerpt, body: isi, status: 'draft', categoryId, authorId: user.id, coverMediaId },
+  ]);
+  await syncTags(article.id, tags, user.role as Role);
+  await saveRevision(article.id, user.id, statusSnapshot(article), 'Draf dibuat');
 
   await logAudit({ userId: user.id, action: 'article_create', entity: 'article', entityId: article.id, ip: clientIp(req) });
   return NextResponse.json({ ok: true, id: article.id, slug: article.slug }, { status: 201 });

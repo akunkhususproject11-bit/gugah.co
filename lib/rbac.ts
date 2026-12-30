@@ -1,4 +1,4 @@
-import type { Article, ArticleStatus, Role } from '@prisma/client';
+import type { Article, ArticleStatus, Role } from './types';
 
 export const ROLE_LABEL: Record<Role, string> = {
   master_admin: 'Master Admin',

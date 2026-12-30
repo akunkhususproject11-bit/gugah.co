@@ -1,7 +1,7 @@
-import { prisma } from './prisma';
+import { insertRows } from './supabase';
 import { NextResponse } from 'next/server';
 import { getCurrentUser, type SessionUser } from './auth';
-import type { Role } from '@prisma/client';
+import type { Role } from './types';
 
 export async function logAudit(opts: {
   userId?: string | null;
@@ -11,15 +11,15 @@ export async function logAudit(opts: {
   ip?: string | null;
 }): Promise<void> {
   try {
-    await prisma.auditLog.create({
-      data: {
+    await insertRows('audit_logs', [
+      {
         userId: opts.userId ?? null,
         action: opts.action,
         entity: opts.entity,
         entityId: opts.entityId ?? null,
         ip: opts.ip ?? null,
       },
-    });
+    ]);
   } catch (e) {
     console.error('Gagal menulis audit log:', e);
   }
