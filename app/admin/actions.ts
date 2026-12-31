@@ -2,7 +2,7 @@
 
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
-import { deleteRows, getOne, insertRows, updateRows } from '@/lib/supabase';
+import { deleteRows, getOne, getRows, insertRows, updateRows } from '@/lib/supabase';
 import { getCurrentUser } from '@/lib/auth';
 import { isEditor, isMasterAdmin } from '@/lib/rbac';
 import { slugify } from '@/lib/slug';
@@ -56,16 +56,20 @@ export async function ubahKategori(fd: FormData): Promise<void> {
   if (!id) selesai('/admin/kategori', 'Data tidak valid.', 'err');
   if (name.length < 2) selesai('/admin/kategori', 'Nama kategori minimal 2 karakter.', 'err');
   if (!slug) selesai('/admin/kategori', 'Slug tidak valid.', 'err');
-  const kategori = await getOne<{ id: string; children: { id: string }[] }>('categories', {
-    select: 'id,children:categories!categories_parent_id_fkey(id)',
+  const kategori = await getOne<{ id: string }>('categories', {
+    select: 'id',
     conds: [['id', `eq.${id}`]],
   });
   if (!kategori) selesai('/admin/kategori', 'Kategori tidak ditemukan.', 'err');
+  const children = await getRows<{ id: string }>('categories', {
+    select: 'id',
+    conds: [['parent_id', `eq.${id}`]],
+  });
   const bentrok = await getOne<{ id: string }>('categories', { select: 'id', conds: [['slug', `eq.${slug}`]] });
   if (bentrok && bentrok.id !== id) selesai('/admin/kategori', 'Slug kategori sudah dipakai.', 'err');
   let parentId = str(fd, 'parentId') || null;
   if (parentId === id) selesai('/admin/kategori', 'Kategori tidak boleh menjadi induk dirinya sendiri.', 'err');
-  if (parentId && kategori.children.some((c) => c.id === parentId)) {
+  if (parentId && children.some((c) => c.id === parentId)) {
     selesai('/admin/kategori', 'Kategori tidak boleh menjadi induk dari induknya sendiri.', 'err');
   }
   if (parentId) {

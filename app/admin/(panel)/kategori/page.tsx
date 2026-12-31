@@ -17,29 +17,42 @@ export default async function AdminKategoriPage({ searchParams }: Props) {
   if (!isEditor(user.role)) redirect('/admin');
   const sp = await searchParams;
 
-  const [catRows, tagRows] = await Promise.all([
+  const [catRows, tagRows, articleRows] = await Promise.all([
     getRows<{
       id: string;
       name: string;
       slug: string;
       parentId: string | null;
       sortOrder: number;
-      parent: { name: string } | null;
-      articles: { id: string }[];
-      children: { id: string }[];
     }>('categories', {
       order: 'sort_order.asc,name.asc',
-      select:
-        'id,name,slug,parent_id,sort_order,parent:categories!categories_parent_id_fkey(name),articles:articles!articles_category_id_fkey(id),children:categories!categories_parent_id_fkey(id)',
+      select: 'id,name,slug,parent_id,sort_order',
     }),
     getRows<Tag & { articles: { articleId: string }[] }>('tags', {
       order: 'proposed.desc,name.asc',
       select: '*,articles:article_tags(article_id)',
     }),
+    getRows<{ categoryId: string | null }>('articles', {
+      select: 'category_id',
+    }),
   ]);
-  const categories = catRows.map(({ articles, children, ...c }) => ({
-    ...c,
-    _count: { articles: articles?.length ?? 0, children: children?.length ?? 0 },
+  const articleCountByCat = new Map<string, number>();
+  for (const a of articleRows) {
+    if (a.categoryId) articleCountByCat.set(a.categoryId, (articleCountByCat.get(a.categoryId) ?? 0) + 1);
+  }
+  const childrenCountByParent = new Map<string, number>();
+  for (const c of catRows) {
+    if (c.parentId) childrenCountByParent.set(c.parentId, (childrenCountByParent.get(c.parentId) ?? 0) + 1);
+  }
+  const catById = new Map(catRows.map((c) => [c.id, c]));
+  const categories = catRows.map((c) => ({
+    id: c.id,
+    name: c.name,
+    slug: c.slug,
+    parentId: c.parentId,
+    sortOrder: c.sortOrder,
+    parent: c.parentId ? { name: catById.get(c.parentId)?.name ?? '' } : null,
+    _count: { articles: articleCountByCat.get(c.id) ?? 0, children: childrenCountByParent.get(c.id) ?? 0 },
   }));
   const tags = tagRows.map(({ articles, ...t }) => ({
     ...t,
