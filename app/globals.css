@@ -708,6 +708,10 @@ img{max-width:100%}
 
 /* Mobile: Rekomendasi di atas Berita Terbaru */
 @media (max-width:999px){
+  /* Hero butuh tinggi cukup di HP agar judul tidak menabrak label dan panah */
+  .top-grid .hero{aspect-ratio:auto;height:430px}
+  .top-grid .hero h1{font-size:22px;line-height:27px}
+  .top-grid .hero-text{bottom:34px}
   .top-grid .col-main,.top-grid .col-side{display:contents}
   .top-grid .hero{order:1}
   .top-grid .latest{order:3}
