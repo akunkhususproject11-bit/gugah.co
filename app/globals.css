@@ -689,6 +689,8 @@ img{max-width:100%}
 /* Gambar beranda seragam rasio 16:9 (1200 x 675 px) */
 .top-grid .hero{height:auto;aspect-ratio:16/9}
 .top-grid .news img,.top-grid .news:nth-of-type(n) img,.top-grid .popular img,.top-grid .popular li:nth-child(n) img{aspect-ratio:16/9;height:auto!important}
+/* Cegah gambar melar mengikuti tinggi teks di flex row (mobile) */
+.top-grid .news img,.top-grid .news:nth-of-type(n) img{align-self:flex-start;flex:none;object-fit:cover}
 
 /* Mobile: Rekomendasi di atas Berita Terbaru */
 @media (max-width:999px){
