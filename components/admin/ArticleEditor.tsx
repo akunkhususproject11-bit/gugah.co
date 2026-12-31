@@ -67,9 +67,16 @@ export function ArticleEditor({ article, revisions, categories, media, role, use
   const [preview, setPreview] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [savedAt, setSavedAt] = useState<string>('');
+  const [mediaItems, setMediaItems] = useState(media);
+  const [uploading, setUploading] = useState(false);
 
   const editorRef = useRef<HTMLDivElement>(null);
   const mediaInsertRef = useRef<HTMLSelectElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    setMediaItems(media);
+  }, [media]);
   const latest = useRef({ title, excerpt, body, categoryId, coverMediaId, tags, status });
   const dirtyRef = useRef(dirty);
   const busyRef = useRef(busy);
@@ -115,10 +122,50 @@ export function ArticleEditor({ article, revisions, categories, media, role, use
     exec('createLink', url.trim());
   };
 
+  const insertImageObj = (m: { key: string; alt: string }) => {
+    exec('insertHTML', `<img src="/media/${m.key}" alt="${(m.alt || '').replace(/"/g, '&quot;')}">`);
+  };
+
   const insertImage = (mediaId: string) => {
-    const m = media.find((x) => x.id === mediaId);
+    const m = mediaItems.find((x) => x.id === mediaId);
     if (!m) return;
-    exec('insertHTML', `<img src="/media/${m.key}" alt="${m.alt.replace(/"/g, '&quot;')}">`);
+    insertImageObj(m);
+  };
+
+  const uploadImage = async (f: File | undefined) => {
+    if (!f || !canEdit) return;
+    setMsg(null);
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(f.type)) {
+      setMsg({ type: 'err', text: 'Format harus JPG, PNG, atau WebP.' });
+      return;
+    }
+    if (f.size <= 0 || f.size > 8 * 1024 * 1024) {
+      setMsg({ type: 'err', text: 'Ukuran gambar maksimal 8 MB.' });
+      return;
+    }
+    setUploading(true);
+    try {
+      const fd = new FormData();
+      fd.set('file', f);
+      fd.set('alt', f.name.replace(/\.[^.]+$/, ''));
+      if (article) fd.set('articleId', article.id);
+      const res = await fetch('/api/admin/media', { method: 'POST', body: fd });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setMsg({ type: 'err', text: data.error || 'Gagal mengunggah gambar.' });
+        return;
+      }
+      const m = data.media as { id: string; key: string; alt: string; credit: string };
+      setMediaItems((prev) => [{ id: m.id, key: m.key, alt: m.alt, credit: m.credit }, ...prev]);
+      insertImageObj(m);
+      setDirty(true);
+      setMsg({ type: 'ok', text: 'Gambar diunggah dan disisipkan ke isi berita.' });
+    } catch {
+      setMsg({ type: 'err', text: 'Koneksi gagal. Coba lagi.' });
+    } finally {
+      setUploading(false);
+      if (fileRef.current) fileRef.current.value = '';
+    }
   };
 
   const addTag = () => {
@@ -252,7 +299,7 @@ export function ArticleEditor({ article, revisions, categories, media, role, use
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [article?.id, canEdit]);
 
-  const cover = useMemo(() => media.find((m) => m.id === coverMediaId), [media, coverMediaId]);
+  const cover = useMemo(() => mediaItems.find((m) => m.id === coverMediaId), [mediaItems, coverMediaId]);
   const wordCount = useMemo(() => body.replace(/<[^>]+>/g, ' ').split(/\s+/).filter(Boolean).length, [body]);
 
   return (
@@ -372,12 +419,23 @@ export function ArticleEditor({ article, revisions, categories, media, role, use
                     disabled={!canEdit}
                   >
                     <option value="">+ Gambar…</option>
-                    {media.map((m) => (
+                    {mediaItems.map((m) => (
                       <option key={m.id} value={m.id}>
                         {m.alt || m.key}
                       </option>
                     ))}
                   </select>
+                  <button type="button" onClick={() => fileRef.current?.click()} disabled={!canEdit || uploading} title="Unggah gambar dari perangkat">
+                    {uploading ? 'Mengunggah…' : '+ Unggah Gambar'}
+                  </button>
+                  <input
+                    ref={fileRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    style={{ display: 'none' }}
+                    aria-label="Unggah gambar dari perangkat"
+                    onChange={(e) => uploadImage(e.target.files?.[0])}
+                  />
                 </div>
                 <div
                   ref={editorRef}
@@ -504,7 +562,7 @@ export function ArticleEditor({ article, revisions, categories, media, role, use
               <label htmlFor="art-cover">Pilih dari media library</label>
               <select id="art-cover" className="adm-select" value={coverMediaId} onChange={(e) => { setCoverMediaId(e.target.value); setDirty(true); }} disabled={!canEdit}>
                 <option value="">— Tanpa sampul —</option>
-                {media.map((m) => (
+                {mediaItems.map((m) => (
                   <option key={m.id} value={m.id}>
                     {m.alt || m.key}
                   </option>
