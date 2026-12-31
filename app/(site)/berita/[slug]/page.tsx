@@ -114,7 +114,6 @@ export default async function BeritaPage({ params }: Props) {
         {a.cover && <ArticleCover src={urlGambar(a.cover.key)} alt={a.cover.alt || a.title} credit={a.cover.credit} />}
         <div className="art-hero-shade" />
         <div className="art-hero-body">
-          <span className="chip">{a.category?.name ?? 'Berita'}</span>
           <h1>{a.title}</h1>
           <p className="art-hero-meta">
             <span>
