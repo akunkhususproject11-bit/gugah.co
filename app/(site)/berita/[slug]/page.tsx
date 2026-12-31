@@ -177,10 +177,6 @@ export default async function BeritaPage({ params }: Props) {
                 Komentar ({comments.length})
               </a>
             </div>
-            <div className="aa-right">
-              <span>Bagikan:</span>
-              <ShareButtons url={url} title={a.title} />
-            </div>
           </div>
 
           <Comments slug={a.slug} user={user ? { name: user.name, email: user.email } : null} initial={comments} />

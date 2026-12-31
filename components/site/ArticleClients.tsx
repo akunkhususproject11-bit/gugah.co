@@ -152,8 +152,8 @@ export function ArticleCover({ src, alt, credit }: { src: string; alt: string; c
             }
           }}
         />
+        {credit && <p className="art-credit">Foto: {credit}</p>}
       </div>
-      {credit && <p className="art-credit">Foto: {credit}</p>}
       {open && (
         <div className="art-lightbox" onClick={() => setOpen(false)} role="dialog" aria-modal="true" aria-label="Perbesar gambar">
           <button type="button" className="art-lightbox-close" onClick={() => setOpen(false)} aria-label="Tutup">
