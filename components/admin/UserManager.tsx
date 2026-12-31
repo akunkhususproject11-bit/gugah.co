@@ -24,6 +24,9 @@ export function UserManager({ initial, currentUserId }: { initial: UserItem[]; c
   const [role, setRole] = useState<Role>('penulis');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [editName, setEditName] = useState('');
+  const [editEmail, setEditEmail] = useState('');
 
   const req = async (method: string, url: string, data?: unknown) => {
     const res = await fetch(url, {
@@ -70,6 +73,26 @@ export function UserManager({ initial, currentUserId }: { initial: UserItem[]; c
     } finally {
       setBusy(false);
     }
+  };
+
+  const mulaiEdit = (u: UserItem) => {
+    setEditing(u.id);
+    setEditName(u.name);
+    setEditEmail(u.email);
+    setMsg(null);
+  };
+  const batalEdit = () => {
+    setEditing(null);
+    setEditName('');
+    setEditEmail('');
+  };
+  const simpanEdit = async (u: UserItem) => {
+    if (editName.trim().length < 2) {
+      setMsg({ type: 'err', text: 'Nama minimal 2 karakter.' });
+      return;
+    }
+    await ubah(u.id, { name: editName.trim(), email: editEmail.trim() }, `Akun ${editEmail.trim()} diperbarui.`);
+    batalEdit();
   };
 
   const resetSandi = (u: UserItem) => {
@@ -157,8 +180,17 @@ export function UserManager({ initial, currentUserId }: { initial: UserItem[]; c
               {users.map((u) => (
                 <tr key={u.id}>
                   <td>
-                    <div className="ttl">{u.name}</div>
-                    <div className="num">{u.email}</div>
+                    {editing === u.id ? (
+                      <div style={{ display: 'grid', gap: 6 }}>
+                        <input className="adm-input" value={editName} onChange={(e) => setEditName(e.target.value)} aria-label="Nama" />
+                        <input className="adm-input" type="email" value={editEmail} onChange={(e) => setEditEmail(e.target.value)} aria-label="Email" />
+                      </div>
+                    ) : (
+                      <>
+                        <div className="ttl">{u.name}</div>
+                        <div className="num">{u.email}</div>
+                      </>
+                    )}
                   </td>
                   <td>
                     <select
@@ -192,13 +224,29 @@ export function UserManager({ initial, currentUserId }: { initial: UserItem[]; c
                   <td>{u.articles}</td>
                   <td>
                     <div className="adm-actions" style={{ marginTop: 0 }}>
-                      <button className="adm-btn soft sm" type="button" disabled={busy} onClick={() => resetSandi(u)}>
-                        Reset sandi
-                      </button>
-                      {u.id !== currentUserId && (
-                        <button className="adm-btn danger sm" type="button" disabled={busy} onClick={() => hapus(u)}>
-                          Hapus
-                        </button>
+                      {editing === u.id ? (
+                        <>
+                          <button className="adm-btn sm" type="button" disabled={busy} onClick={() => simpanEdit(u)}>
+                            Simpan
+                          </button>
+                          <button className="adm-btn ghost sm" type="button" disabled={busy} onClick={batalEdit}>
+                            Batal
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <button className="adm-btn soft sm" type="button" disabled={busy} onClick={() => mulaiEdit(u)}>
+                            Edit
+                          </button>
+                          <button className="adm-btn soft sm" type="button" disabled={busy} onClick={() => resetSandi(u)}>
+                            Reset sandi
+                          </button>
+                          {u.id !== currentUserId && (
+                            <button className="adm-btn danger sm" type="button" disabled={busy} onClick={() => hapus(u)}>
+                              Hapus
+                            </button>
+                          )}
+                        </>
                       )}
                     </div>
                   </td>

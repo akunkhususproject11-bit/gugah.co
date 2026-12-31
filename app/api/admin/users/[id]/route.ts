@@ -3,7 +3,7 @@ import bcrypt from 'bcryptjs';
 import type { Role, User } from '@/lib/types';
 import { countRows, deleteRows, getOne, updateRows } from '@/lib/supabase';
 import { clientIp, guard, logAudit, readJson } from '@/lib/audit';
-import { validatePassword, looksLikeSqlInjection, hasForbiddenContent, cleanText } from '@/lib/security';
+import { validatePassword, looksLikeSqlInjection, hasForbiddenContent, cleanText, isValidEmail } from '@/lib/security';
 
 type Ctx = { params: Promise<{ id: string }> };
 const ROLES: Role[] = ['master_admin', 'editor', 'penulis', 'kontributor'];
@@ -34,6 +34,14 @@ export async function PATCH(req: Request, { params }: Ctx) {
     if (hasForbiddenContent(name)) return err('Nama mengandung tautan yang tidak diizinkan.');
     if (looksLikeSqlInjection(name)) return err('Input tidak valid.');
     data.name = name;
+  }
+  if (typeof body.email === 'string') {
+    const email = body.email.trim().toLowerCase().slice(0, 254);
+    if (!isValidEmail(email)) return err('Email tidak valid.');
+    if (looksLikeSqlInjection(email)) return err('Input tidak valid.');
+    const bentrok = await getOne<{ id: string }>('users', { select: 'id', conds: [['email', `eq.${email}`]] });
+    if (bentrok && bentrok.id !== target.id) return err('Email sudah dipakai akun lain.');
+    data.email = email;
   }
   if (typeof body.role === 'string') {
     if (!ROLES.includes(body.role as Role)) return err('Peran tidak valid.');

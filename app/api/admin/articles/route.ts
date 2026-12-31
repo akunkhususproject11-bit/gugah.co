@@ -6,6 +6,7 @@ import { isEditor } from '@/lib/rbac';
 import { sanitizeHtml, plainText } from '@/lib/sanitize';
 import { uniqueSlug } from '@/lib/slug';
 import { hasForbiddenContent, looksLikeSqlInjection } from '@/lib/security';
+import { checkContentSafety, contentSafetyMessage } from '@/lib/contentSafety';
 import { saveRevision, statusSnapshot, syncTags } from '@/lib/articles';
 
 const STATUSES: ArticleStatus[] = ['draft', 'review', 'scheduled', 'published', 'archived'];
@@ -62,13 +63,19 @@ export async function POST(req: Request) {
   if (title.length < 3) return NextResponse.json({ error: 'Judul minimal 3 karakter.' }, { status: 400 });
   if (hasForbiddenContent(title)) return NextResponse.json({ error: 'Judul mengandung tautan yang tidak diizinkan.' }, { status: 400 });
   if (looksLikeSqlInjection(title)) return NextResponse.json({ error: 'Input tidak valid.' }, { status: 400 });
+  const titleSafety = checkContentSafety(title);
+  if (!titleSafety.safe) return NextResponse.json({ error: contentSafetyMessage(titleSafety.flagged) }, { status: 400 });
 
   const rawBody = typeof body.body === 'string' ? body.body : '';
   if (hasForbiddenContent(rawBody)) return NextResponse.json({ error: 'Isi artikel mengandung tautan yang tidak diizinkan.' }, { status: 400 });
+  const bodySafety = checkContentSafety(plainText(rawBody));
+  if (!bodySafety.safe) return NextResponse.json({ error: contentSafetyMessage(bodySafety.flagged) }, { status: 400 });
   const isi = sanitizeHtml(rawBody);
   let excerpt = typeof body.excerpt === 'string' ? body.excerpt.trim().slice(0, 400) : '';
   if (excerpt) {
     if (hasForbiddenContent(excerpt)) return NextResponse.json({ error: 'Ringkasan mengandung tautan yang tidak diizinkan.' }, { status: 400 });
+    const excerptSafety = checkContentSafety(excerpt);
+    if (!excerptSafety.safe) return NextResponse.json({ error: contentSafetyMessage(excerptSafety.flagged) }, { status: 400 });
   }
   if (!excerpt) excerpt = plainText(isi).slice(0, 200);
 

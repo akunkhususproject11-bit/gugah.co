@@ -5,6 +5,7 @@ import { clientIp, guard, logAudit, readJson } from '@/lib/audit';
 import { canEditArticle, canViewArticle, isEditor, isMasterAdmin } from '@/lib/rbac';
 import { sanitizeHtml, plainText } from '@/lib/sanitize';
 import { hasForbiddenContent, looksLikeSqlInjection, isSafeId } from '@/lib/security';
+import { checkContentSafety, contentSafetyMessage } from '@/lib/contentSafety';
 import { uniqueSlug } from '@/lib/slug';
 import { saveRevision, statusSnapshot, syncTags } from '@/lib/articles';
 
@@ -83,6 +84,8 @@ export async function PATCH(req: Request, { params }: Ctx) {
       if (t.length < 3) return err('Judul minimal 3 karakter.');
       if (hasForbiddenContent(t)) return err('Judul mengandung tautan yang tidak diizinkan.');
       if (looksLikeSqlInjection(t)) return err('Input tidak valid.');
+      const titleSafety = checkContentSafety(t);
+      if (!titleSafety.safe) return err(contentSafetyMessage(titleSafety.flagged));
       if (t !== article.title) {
         updates.title = t;
         finalTitle = t;
@@ -98,6 +101,8 @@ export async function PATCH(req: Request, { params }: Ctx) {
     if (typeof body.excerpt === 'string') {
       const ex = body.excerpt.trim().slice(0, 400);
       if (hasForbiddenContent(ex)) return err('Ringkasan mengandung tautan yang tidak diizinkan.');
+      const excerptSafety = checkContentSafety(ex);
+      if (!excerptSafety.safe) return err(contentSafetyMessage(excerptSafety.flagged));
       if (ex !== article.excerpt) {
         updates.excerpt = ex;
         contentChanged = true;
@@ -105,6 +110,8 @@ export async function PATCH(req: Request, { params }: Ctx) {
     }
     if (typeof body.body === 'string') {
       if (hasForbiddenContent(body.body)) return err('Isi artikel mengandung tautan yang tidak diizinkan.');
+      const bodySafety = checkContentSafety(plainText(body.body));
+      if (!bodySafety.safe) return err(contentSafetyMessage(bodySafety.flagged));
       const isi = sanitizeHtml(body.body);
       if (isi !== article.body) {
         updates.body = isi;
