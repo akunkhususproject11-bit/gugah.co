@@ -102,5 +102,7 @@ export type AuditLog = {
   entityId: string | null;
   ip: string | null;
   userAgent: string | null;
+  device: string | null;
+  location: string | null;
   createdAt: Date;
 };

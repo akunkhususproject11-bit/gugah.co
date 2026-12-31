@@ -1,7 +1,77 @@
 import { insertRows } from './supabase';
 import { NextResponse } from 'next/server';
+import { headers } from 'next/headers';
 import { getCurrentUser, type SessionUser } from './auth';
 import type { Role } from './types';
+
+/** Ubah User-Agent menjadi ringkasan perangkat, mis. "Chrome · Android · Ponsel". */
+export function parseDevice(ua: string): string {
+  if (!ua) return '';
+  const os = /Android/i.test(ua)
+    ? 'Android'
+    : /iPhone|iPad|iPod/i.test(ua)
+      ? 'iOS'
+      : /Windows/i.test(ua)
+        ? 'Windows'
+        : /Mac OS X|Macintosh/i.test(ua)
+          ? 'macOS'
+          : /Linux/i.test(ua)
+            ? 'Linux'
+            : '';
+  const browser = /Edg\//i.test(ua)
+    ? 'Edge'
+    : /OPR\/|Opera/i.test(ua)
+      ? 'Opera'
+      : /Chrome\//i.test(ua)
+        ? 'Chrome'
+        : /Firefox\//i.test(ua)
+          ? 'Firefox'
+          : /Safari\//i.test(ua)
+            ? 'Safari'
+            : '';
+  const jenis = /Mobi|Android|iPhone|iPod/i.test(ua) ? 'Ponsel' : /iPad|Tablet/i.test(ua) ? 'Tablet' : 'Desktop';
+  return [browser, os, jenis].filter(Boolean).join(' · ');
+}
+
+function decode(v: string): string {
+  try {
+    return decodeURIComponent(v);
+  } catch {
+    return v;
+  }
+}
+
+/** Lokasi dari header geolokasi Vercel (x-vercel-ip-*). Kosong bila tidak tersedia. */
+export function locationFromHeaders(h: Headers): string {
+  const city = (h.get('x-vercel-ip-city') ?? '').trim();
+  const region = (h.get('x-vercel-ip-country-region') ?? '').trim();
+  const country = (h.get('x-vercel-ip-country') ?? '').trim();
+  return [city, region, country].filter(Boolean).map(decode).join(', ');
+}
+
+const geoCache = new Map<string, string | null>();
+
+async function lokasiDariIp(ip: string | null): Promise<string | null> {
+  if (!ip) return null;
+  // Abaikan IP lokal/privat.
+  if (/^(10\.|127\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|::1|fc|fd|fe80)/i.test(ip)) return null;
+  if (geoCache.has(ip)) return geoCache.get(ip) ?? null;
+  try {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 2500);
+    const res = await fetch(`https://ipwho.is/${encodeURIComponent(ip)}`, { signal: ctrl.signal, cache: 'no-store' });
+    clearTimeout(t);
+    if (!res.ok) throw new Error('geo gagal');
+    const d = (await res.json()) as { success?: boolean; city?: unknown; region?: unknown; country?: unknown };
+    const val = d.success
+      ? [d.city, d.region, d.country].filter((x): x is string => typeof x === 'string' && x.trim() !== '').join(', ') || null
+      : null;
+    geoCache.set(ip, val);
+    return val;
+  } catch {
+    return null;
+  }
+}
 
 export async function logAudit(opts: {
   userId?: string | null;
@@ -9,26 +79,50 @@ export async function logAudit(opts: {
   entity: string;
   entityId?: string | null;
   ip?: string | null;
+  req?: Request;
 }): Promise<void> {
   try {
-    await insertRows('audit_logs', [
-      {
-        userId: opts.userId ?? null,
-        action: opts.action,
-        entity: opts.entity,
-        entityId: opts.entityId ?? null,
-        ip: opts.ip ?? null,
-      },
-    ]);
+    let h: Headers | null = opts.req?.headers ?? null;
+    if (!h) {
+      try {
+        h = await headers();
+      } catch {
+        h = null;
+      }
+    }
+
+    const userAgent = (h?.get('user-agent') ?? '').trim().slice(0, 300) || null;
+    const ip = opts.ip ?? (h ? clientIpFromHeaders(h) : null) ?? null;
+    const location = (h ? locationFromHeaders(h) || null : null) ?? (await lokasiDariIp(ip));
+    const device = parseDevice(userAgent ?? '') || null;
+
+    const base = {
+      userId: opts.userId ?? null,
+      action: opts.action,
+      entity: opts.entity,
+      entityId: opts.entityId ?? null,
+      ip,
+      userAgent,
+    };
+    try {
+      await insertRows('audit_logs', [{ ...base, device, location }]);
+    } catch {
+      // Kolom device/location belum ada di database: catat tanpa keduanya.
+      await insertRows('audit_logs', [base]);
+    }
   } catch (e) {
     console.error('Gagal menulis audit log:', e);
   }
 }
 
-export function clientIp(req: Request): string {
-  const fwd = req.headers.get('x-forwarded-for');
+function clientIpFromHeaders(h: Headers): string {
+  const fwd = h.get('x-forwarded-for');
   if (fwd) return fwd.split(',')[0].trim().slice(0, 64);
-  return (req.headers.get('x-real-ip') ?? '').slice(0, 64);
+  return (h.get('x-real-ip') ?? '').slice(0, 64);
+}
+
+export function clientIp(req: Request): string {
+  return clientIpFromHeaders(req.headers);
 }
 
 type GuardFail = { user: null; res: NextResponse };

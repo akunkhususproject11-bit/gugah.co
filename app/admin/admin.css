@@ -60,9 +60,10 @@ body:has(.adm), body:has(.adm-login) { background: #edf6f0; color: #12302a; over
 .adm-me-user { display: flex; align-items: center; gap: 10px; }
 .adm-avatar {
   width: 38px; height: 38px; border-radius: 50%; flex: none; display: grid; place-items: center; font-size: 19px;
-  background: linear-gradient(145deg, #eef4fb, #c9d9ec); color: #5a7fa4; border: 2px solid #ffffff55;
+  background: linear-gradient(145deg, #e8f7ee, #bfe8d0); color: #127a43; border: 2px solid #cfe9db;
 }
-.adm-avatar.sm { width: 36px; height: 36px; font-size: 17px; border-color: #fff; box-shadow: 0 2px 8px #0d4a2c1f; }
+.adm-avatar svg { width: 19px; height: 19px; display: block; }
+.adm-avatar.sm { width: 38px; height: 38px; font-size: 19px; border-color: #fff; box-shadow: 0 2px 8px #0d4a2c1f; }
 .adm-me-user b { display: block; color: #fff; font-size: 13px; font-weight: 700; line-height: 1.2; }
 .adm-me-user span { display: block; color: #a9d3bc; font-size: 10.5px; margin-top: 1px; }
 .adm-me-mail { display: flex; align-items: center; gap: 7px; font-size: 10.5px; color: #9cc6b2; }
@@ -95,10 +96,11 @@ body:has(.adm), body:has(.adm-login) { background: #edf6f0; color: #12302a; over
 }
 .adm-top-right { display: flex; align-items: center; gap: 16px; }
 .adm-bell {
-  position: relative; width: 38px; height: 38px; border-radius: 50%; background: #f1f7f3; border: 1px solid #dfeee5;
-  color: #17553a; font-size: 18px; display: grid; place-items: center; transition: background .15s;
+  position: relative; width: 38px; height: 38px; border-radius: 50%; background: #eaf6ef; border: 1px solid #d5ebe0;
+  color: #127a43; font-size: 18px; display: grid; place-items: center; transition: background .15s, border-color .15s;
 }
-.adm-bell:hover { background: #e4f3ea; }
+.adm-bell svg { width: 18px; height: 18px; display: block; }
+.adm-bell:hover { background: #dcf1e5; border-color: #9fd6b6; }
 .adm-bell i {
   position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 10px;
   background: #e5484d; color: #fff; font-size: 9.5px; font-weight: 700; font-style: normal; display: grid; place-items: center;
@@ -499,6 +501,7 @@ body:has(.adm), body:has(.adm-login) { background: #edf6f0; color: #12302a; over
   .adm-list-item { flex-wrap: wrap; }
   .adm-item-actions { width: 100%; justify-content: flex-end; }
   .adm-top-user div { display: none; }
+  .adm-top-right { gap: 10px; }
   .adm-searchbox { min-width: 0; flex: 1; }
   .adm-media-grid.is-list .adm-media-card { flex-direction: column; align-items: stretch; }
   .adm-media-grid.is-list .adm-media-thumb { width: auto; margin: 0; border-radius: 0; }

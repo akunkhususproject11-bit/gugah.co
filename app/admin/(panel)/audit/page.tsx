@@ -37,12 +37,14 @@ export default async function AdminAuditPage() {
                 <th>Entitas</th>
                 <th>ID Entitas</th>
                 <th>IP</th>
+                <th>Lokasi</th>
+                <th>Perangkat</th>
               </tr>
             </thead>
             <tbody>
               {logs.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="adm-muted">
+                  <td colSpan={8} className="adm-muted">
                     Belum ada aktivitas tercatat.
                   </td>
                 </tr>
@@ -57,6 +59,8 @@ export default async function AdminAuditPage() {
                   <td>{l.entity}</td>
                   <td className="num" style={{ marginTop: 0 }}>{l.entityId ?? '-'}</td>
                   <td>{l.ip || '-'}</td>
+                  <td>{l.location || '-'}</td>
+                  <td title={l.userAgent ?? undefined}>{l.device || '-'}</td>
                 </tr>
               ))}
             </tbody>

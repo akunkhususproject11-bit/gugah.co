@@ -252,8 +252,10 @@ model AuditLog {
   action    String
   entity    String
   entityId  String?  @map("entity_id")
-    ip        String?
+  ip        String?
   userAgent String?   @map("user_agent")
+  device    String?
+  location  String?
   createdAt DateTime  @default(now()) @map("created_at")
 
   user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
