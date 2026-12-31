@@ -3,16 +3,24 @@ import { urlGambar } from '@/lib/queries';
 import { formatTanggalBerita } from '@/lib/format';
 
 /** Kartu berita untuk halaman kategori, indeks, pencarian, dan berita terkait. */
-export function ArticleGrid({ items }: { items: ArticleCard[] }) {
+export function ArticleGrid({ items, overlay = false }: { items: ArticleCard[]; overlay?: boolean }) {
   return (
-    <div className="v-grid">
+    <div className={`v-grid${overlay ? ' overlay' : ''}`}>
       {items.map((a) => (
         <a className="v-card" key={a.id} href={`/berita/${a.slug}`}>
-          <img src={urlGambar(a.cover?.key)} alt={a.cover?.alt || ''} loading="lazy" />
-          <div>
+          <div className="vc-media">
+            <img src={urlGambar(a.cover?.key)} alt={a.cover?.alt || ''} loading="lazy" />
             <span className="chip">{a.category?.name ?? 'Berita'}</span>
+          </div>
+          <div>
+            {!overlay && <span className="chip">{a.category?.name ?? 'Berita'}</span>}
             <h3>{a.title}</h3>
-            <p className="meta">{formatTanggalBerita(a.publishedAt)}</p>
+            <p className="meta">
+              <svg>
+                <use href="#i-clock" />
+              </svg>
+              {formatTanggalBerita(a.publishedAt)}
+            </p>
           </div>
         </a>
       ))}

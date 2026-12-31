@@ -31,7 +31,7 @@ export function SiteFooter() {
         ['/kategori/teknologi', 'Teknologi'],
         ['/kategori/gaya-hidup', 'Gaya Hidup'],
         ['/kategori/opini', 'Opini'],
-        ['/galeri', 'Galeri Foto'],
+        ['/galeri', 'Story'],
         ['/indeks', 'Indeks Berita'],
       ],
     },

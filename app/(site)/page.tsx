@@ -1,7 +1,9 @@
 import { HeroSlider } from '@/components/site/HeroSlider';
 import { StoryGallery } from '@/components/site/StoryGallery';
+import { Breaking } from '@/components/site/Breaking';
 import {
   getBannerCategories,
+  getBreaking,
   getHeadlines,
   getLatestHome,
   getPopular,
@@ -9,16 +11,17 @@ import {
   getStories,
   urlGambar,
 } from '@/lib/queries';
-import { bacaMenit, formatTanggal, formatTanggalBerita } from '@/lib/format';
+import { bacaMenit, formatTanggalBerita } from '@/lib/format';
 
 export default async function HomePage() {
-  const [headlines, latest, popular, recommendations, stories, banners] = await Promise.all([
+  const [headlines, latest, popular, recommendations, stories, banners, breaking] = await Promise.all([
     getHeadlines(),
     getLatestHome(),
     getPopular(),
     getRecommendations(),
     getStories(),
     getBannerCategories(),
+    getBreaking(),
   ]);
 
   const slides = headlines.map((a) => ({
@@ -26,7 +29,7 @@ export default async function HomePage() {
     tag: (a.category?.name ?? '').toUpperCase(),
     title: a.title,
     desc: a.excerpt,
-    date: formatTanggal(a.publishedAt),
+    date: formatTanggalBerita(a.publishedAt),
     img: urlGambar(a.cover?.key),
   }));
 
@@ -45,9 +48,12 @@ export default async function HomePage() {
 
   return (
     <main>
+      <div className="top-break">
+        <Breaking items={breaking.map((a) => ({ title: a.title, slug: a.slug }))} />
+      </div>
       <section className="gallery">
         <div className="gal-head">
-          <h2>Galeri Foto</h2>
+          <h2>Story</h2>
           <p>Momen penting dalam gambar</p>
           <a className="more" href="/galeri">
             Lihat Semua{' '}
@@ -133,7 +139,7 @@ export default async function HomePage() {
               </a>
             </div>
             <div id="recList">
-              {recommendations.slice(0, 3).map((a) => (
+              {recommendations.map((a) => (
                 <article className="news searchable" key={a.id} data-go={`/berita/${a.slug}`}>
                   <img src={urlGambar(a.cover?.key)} alt="" loading="lazy" decoding="async" />
                   <div>

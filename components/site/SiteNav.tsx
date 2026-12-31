@@ -112,7 +112,7 @@ export function SiteNav({ categories }: { categories: NavCategory[] }) {
             </a>
           )}
           <a href="/galeri" className={cls('/galeri')}>
-            Galeri Foto
+            Story
           </a>
         </div>
       </div>

@@ -17,7 +17,7 @@
 BEGIN;
 
 -- Bersihkan objek lama (semua data lama ikut terhapus).
-DROP TABLE IF EXISTS "audit_logs", "revisions", "article_views", "placements", "article_tags",
+DROP TABLE IF EXISTS "audit_logs", "comments", "article_likes", "revisions", "article_views", "placements", "article_tags",
   "articles", "media", "tags", "categories", "pages", "sessions", "users" CASCADE;
 DROP TYPE IF EXISTS "Role", "ArticleStatus", "PlacementType";
 
@@ -190,6 +190,26 @@ CREATE TABLE "audit_logs" (
     CONSTRAINT "audit_logs_pkey" PRIMARY KEY ("id")
 );
 
+-- CreateTable
+CREATE TABLE "comments" (
+    "id" TEXT NOT NULL,
+    "article_id" TEXT NOT NULL,
+    "user_id" TEXT NOT NULL,
+    "body" TEXT NOT NULL,
+    "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "comments_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "article_likes" (
+    "article_id" TEXT NOT NULL,
+    "user_id" TEXT NOT NULL,
+    "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "article_likes_pkey" PRIMARY KEY ("article_id","user_id")
+);
+
 -- CreateIndex
 CREATE UNIQUE INDEX "users_email_key" ON "users"("email");
 
@@ -238,6 +258,9 @@ CREATE INDEX "revisions_article_id_idx" ON "revisions"("article_id");
 -- CreateIndex
 CREATE INDEX "audit_logs_created_at_idx" ON "audit_logs"("created_at");
 
+-- CreateIndex
+CREATE INDEX "comments_article_id_idx" ON "comments"("article_id");
+
 -- AddForeignKey
 ALTER TABLE "sessions" ADD CONSTRAINT "sessions_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
@@ -285,6 +308,18 @@ ALTER TABLE "revisions" ADD CONSTRAINT "revisions_user_id_fkey" FOREIGN KEY ("us
 
 -- AddForeignKey
 ALTER TABLE "audit_logs" ADD CONSTRAINT "audit_logs_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "comments" ADD CONSTRAINT "comments_article_id_fkey" FOREIGN KEY ("article_id") REFERENCES "articles"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "comments" ADD CONSTRAINT "comments_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "article_likes" ADD CONSTRAINT "article_likes_article_id_fkey" FOREIGN KEY ("article_id") REFERENCES "articles"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "article_likes" ADD CONSTRAINT "article_likes_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- Trigger pencarian full-text (bahasa Indonesia).
 CREATE OR REPLACE FUNCTION gugah_articles_search_update() RETURNS trigger AS $$
@@ -722,6 +757,7 @@ ALTER TABLE "media" ALTER COLUMN "id" SET DEFAULT (gen_random_uuid())::text;
 ALTER TABLE "placements" ALTER COLUMN "id" SET DEFAULT (gen_random_uuid())::text;
 ALTER TABLE "revisions" ALTER COLUMN "id" SET DEFAULT (gen_random_uuid())::text;
 ALTER TABLE "audit_logs" ALTER COLUMN "id" SET DEFAULT (gen_random_uuid())::text;
+ALTER TABLE "comments" ALTER COLUMN "id" SET DEFAULT (gen_random_uuid())::text;
 
 -- updated_at diisi otomatis saat baris diubah.
 ALTER TABLE "articles" ALTER COLUMN "updated_at" SET DEFAULT CURRENT_TIMESTAMP;

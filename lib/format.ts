@@ -25,15 +25,19 @@ export function formatTanggalWib(date: Date = new Date()): string {
   return new Intl.DateTimeFormat('id-ID', { timeZone: TZ, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(date);
 }
 
-/** Tanggal untuk kartu berita: "19 jam lalu" bila < 24 jam, selain itu "29 Desember 2026". */
+/** Waktu relatif untuk kartu berita: "1 menit yang lalu", "2 jam yang lalu", "3 hari yang lalu", lalu tanggal biasa. */
 export function formatTanggalBerita(date: Date | string | null | undefined, now: Date = new Date()): string {
   if (!date) return '';
   const d = typeof date === 'string' ? new Date(date) : date;
   const diff = now.getTime() - d.getTime();
-  if (diff >= 0 && diff < 24 * 3600 * 1000) {
-    const jam = Math.floor(diff / 3600000);
-    if (jam < 1) return 'Baru saja';
-    return `${jam} jam lalu`;
+  if (diff >= 0 && diff < 7 * 24 * 3600 * 1000) {
+    const menit = Math.floor(diff / 60000);
+    if (menit < 1) return 'Baru saja';
+    if (menit < 60) return `${menit} menit yang lalu`;
+    const jam = Math.floor(menit / 60);
+    if (jam < 24) return `${jam} jam yang lalu`;
+    const hari = Math.floor(jam / 24);
+    return `${hari} hari yang lalu`;
   }
   return formatTanggal(d);
 }

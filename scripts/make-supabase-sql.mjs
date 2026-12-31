@@ -47,8 +47,10 @@ const tables = [
   ['article_tags', 'SELECT * FROM article_tags ORDER BY article_id, tag_id'],
   ['placements', 'SELECT * FROM placements ORDER BY created_at, id'],
   ['article_views', 'SELECT * FROM article_views ORDER BY date, article_id'],
+  ['article_likes', 'SELECT * FROM article_likes ORDER BY created_at, article_id, user_id'],
   ['revisions', 'SELECT * FROM revisions ORDER BY created_at, id'],
   ['pages', 'SELECT * FROM pages ORDER BY slug'],
+  ['comments', 'SELECT * FROM comments ORDER BY created_at, id'],
   ['audit_logs', 'SELECT * FROM audit_logs ORDER BY created_at, id'],
 ];
 
@@ -96,7 +98,7 @@ const sql = `-- ================================================================
 BEGIN;
 
 -- Bersihkan objek lama (semua data lama ikut terhapus).
-DROP TABLE IF EXISTS "audit_logs", "revisions", "article_views", "placements", "article_tags",
+DROP TABLE IF EXISTS "audit_logs", "comments", "article_likes", "revisions", "article_views", "placements", "article_tags",
   "articles", "media", "tags", "categories", "pages", "sessions", "users" CASCADE;
 DROP TYPE IF EXISTS "Role", "ArticleStatus", "PlacementType";
 
@@ -133,6 +135,7 @@ ALTER TABLE "media" ALTER COLUMN "id" SET DEFAULT (gen_random_uuid())::text;
 ALTER TABLE "placements" ALTER COLUMN "id" SET DEFAULT (gen_random_uuid())::text;
 ALTER TABLE "revisions" ALTER COLUMN "id" SET DEFAULT (gen_random_uuid())::text;
 ALTER TABLE "audit_logs" ALTER COLUMN "id" SET DEFAULT (gen_random_uuid())::text;
+ALTER TABLE "comments" ALTER COLUMN "id" SET DEFAULT (gen_random_uuid())::text;
 
 -- updated_at diisi otomatis saat baris diubah.
 ALTER TABLE "articles" ALTER COLUMN "updated_at" SET DEFAULT CURRENT_TIMESTAMP;

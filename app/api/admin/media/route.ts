@@ -91,7 +91,7 @@ export async function POST(req: Request) {
       .toBuffer();
     const crop16x9 = await pipeline
       .clone()
-      .resize(1280, 720, { fit: 'cover', position: 'centre' })
+      .resize(1200, 675, { fit: 'cover', position: 'centre' })
       .jpeg({ quality: 82, mozjpeg: true })
       .toBuffer();
     const crop9x16 = await pipeline

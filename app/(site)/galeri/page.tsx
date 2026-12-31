@@ -4,7 +4,7 @@ import { formatTanggalBerita } from '@/lib/format';
 import { StoryGallery } from '@/components/site/StoryGallery';
 
 export const metadata: Metadata = {
-  title: 'Galeri Foto',
+  title: 'Story',
   description: 'Galeri foto GUGAH.CO: momen penting dalam gambar, dikelompokkan per kategori.',
   alternates: { canonical: '/galeri' },
 };
@@ -26,11 +26,11 @@ export default async function GaleriPage() {
       <a className="v-back" href="/">
         ← Kembali ke Beranda
       </a>
-      <h2 className="v-title">Galeri Foto</h2>
+      <h2 className="v-title">Story</h2>
       {storyData.length ? (
         <StoryGallery stories={storyData} />
       ) : (
-        <p className="v-empty">Belum ada galeri foto.</p>
+        <p className="v-empty">Belum ada story.</p>
       )}
     </div>
   );

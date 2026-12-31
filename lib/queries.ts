@@ -10,7 +10,7 @@ const LIST_SELECT =
 
 /** Kolom artikel lengkap (halaman detail). */
 const FULL_SELECT =
-  'id,slug,title,excerpt,body,status,published_at,updated_at,created_at,category:categories!articles_category_id_fkey(id,name,slug),author:users!articles_author_id_fkey(name),editor:users!articles_editor_id_fkey(name),cover:media!articles_cover_media_id_fkey(key,alt,credit),tags:article_tags(tag:tags!article_tags_tag_id_fkey(name,slug,proposed))';
+  'id,slug,title,excerpt,body,status,published_at,updated_at,created_at,category:categories!articles_category_id_fkey(id,name,slug),author:users!articles_author_id_fkey(name),editor:users!articles_editor_id_fkey(name),cover:media!articles_cover_media_id_fkey(key,alt,credit),tags:article_tags(tag:tags!article_tags_tag_id_fkey(id,name,slug,proposed))';
 
 /** Artikel yang tampil publik: terbit, atau terjadwal yang waktunya sudah lewat. */
 function terbitConds(now: Date = new Date()): Cond[] {
@@ -57,7 +57,7 @@ export type ArticleFull = {
   author: { name: string };
   editor: { name: string } | null;
   cover: { key: string; alt: string; credit: string } | null;
-  tags: { tag: { name: string; slug: string } }[];
+  tags: { tag: { id: string; name: string; slug: string } }[];
 };
 
 export function urlGambar(key: string | null | undefined): string {
@@ -121,21 +121,23 @@ export async function getBreaking(): Promise<ArticleCard[]> {
 }
 
 export async function getRecommendations(): Promise<ArticleCard[]> {
-  return getPlacementArticles('recommendation');
+  return getPlacementArticles('recommendation', 6);
 }
 
-/** "Berita Terbaru" di beranda: otomatis 3 artikel terbit terbaru, tanpa penempatan CMS. */
+/** "Berita Terbaru" di beranda: otomatis 30 artikel terbit terbaru, tanpa penempatan CMS. */
 export async function getLatestHome(): Promise<ArticleCard[]> {
   return getRows<ArticleCard>('articles', {
     select: LIST_SELECT,
     conds: terbitConds(),
     order: 'published_at.desc',
-    limit: 3,
+    limit: 30,
   });
 }
 
-/** 5 berita terpopuler dari jumlah baca 7 hari terakhir. */
-export async function getPopular(): Promise<ArticleCard[]> {
+export type PopularArticle = ArticleCard & { views: number };
+
+/** Berita terpopuler dari jumlah baca 7 hari terakhir, beserta jumlah baca. */
+export async function getPopularWithViews(limit = 6): Promise<PopularArticle[]> {
   const today = hariIniWib();
   const mulai = new Date(today.getTime() - 6 * DAY);
   const sums = await rpc<{ article_id: string; total: number | string }[]>('gugah_popular_articles', {
@@ -149,13 +151,18 @@ export async function getPopular(): Promise<ArticleCard[]> {
     conds: [...terbitConds(), ['id', `in.(${ids.join(',')})`]],
   });
   const byId = new Map(articles.map((a) => [a.id, a]));
-  const out: ArticleCard[] = [];
+  const out: PopularArticle[] = [];
   for (const s of sums) {
     const a = byId.get(s.article_id);
-    if (a && Number(s.total) > 0) out.push(a);
-    if (out.length >= 5) break;
+    if (a && Number(s.total) > 0) out.push({ ...a, views: Number(s.total) });
+    if (out.length >= limit) break;
   }
   return out;
+}
+
+/** 6 berita terpopuler dari jumlah baca 7 hari terakhir. */
+export async function getPopular(): Promise<ArticleCard[]> {
+  return getPopularWithViews(6);
 }
 
 export type StoryGroup = {
@@ -210,7 +217,7 @@ export async function getStories(): Promise<StoryGroup[]> {
 
 export async function getArticleBySlug(slug: string): Promise<ArticleFull | null> {
   const row = await getOne<
-    Omit<ArticleFull, 'tags'> & { tags: { tag: { name: string; slug: string; proposed: boolean } }[] }
+    Omit<ArticleFull, 'tags'> & { tags: { tag: { id: string; name: string; slug: string; proposed: boolean } }[] }
   >('articles', {
     select: FULL_SELECT,
     conds: [...terbitConds(), ['slug', `eq.${slug}`]],
@@ -220,35 +227,64 @@ export async function getArticleBySlug(slug: string): Promise<ArticleFull | null
     ...row,
     tags: (row.tags ?? [])
       .filter((t) => t.tag && !t.tag.proposed)
-      .map((t) => ({ tag: { name: t.tag.name, slug: t.tag.slug } })),
+      .map((t) => ({ tag: { id: t.tag.id, name: t.tag.name, slug: t.tag.slug } })),
   };
 }
 
-export async function getRelated(article: ArticleFull, take = 4): Promise<ArticleCard[]> {
+/** Berita lainnya: utamakan artikel dengan tag yang sama, lengkapi sampai `take` dengan berita terbaru. */
+export async function getRelated(article: ArticleFull, take = 6): Promise<ArticleCard[]> {
   const now = new Date();
-  if (article.category) {
-    const same = await getRows<ArticleCard>('articles', {
-      select: LIST_SELECT,
-      conds: [...terbitConds(now), ['category_id', `eq.${article.category.id}`], ['id', `neq.${article.id}`]],
-      order: 'published_at.desc',
-      limit: take,
+  const seen = new Set<string>([article.id]);
+  const out: ArticleCard[] = [];
+
+  const tagIds = article.tags.map((t) => t.tag.id).filter(Boolean);
+  if (tagIds.length) {
+    const links = await getRows<{ articleId: string }>('article_tags', {
+      select: 'article_id',
+      conds: [['tag_id', `in.(${tagIds.join(',')})`]],
+      limit: 500,
     });
-    if (same.length >= take) return same;
-    const skip = [article.id, ...same.map((a) => a.id)];
+    const counts = new Map<string, number>();
+    for (const l of links) {
+      if (l.articleId && !seen.has(l.articleId)) counts.set(l.articleId, (counts.get(l.articleId) ?? 0) + 1);
+    }
+    const ids = Array.from(counts.keys());
+    if (ids.length) {
+      const tagged = await getRows<ArticleCard>('articles', {
+        select: LIST_SELECT,
+        conds: [...terbitConds(now), ['id', `in.(${ids.join(',')})`]],
+        order: 'published_at.desc',
+        limit: 60,
+      });
+      tagged.sort((a, b) => {
+        const d = (counts.get(b.id) ?? 0) - (counts.get(a.id) ?? 0);
+        if (d !== 0) return d;
+        return (b.publishedAt?.getTime() ?? 0) - (a.publishedAt?.getTime() ?? 0);
+      });
+      for (const a of tagged) {
+        if (out.length >= take) break;
+        if (seen.has(a.id)) continue;
+        out.push(a);
+        seen.add(a.id);
+      }
+    }
+  }
+
+  if (out.length < take) {
     const others = await getRows<ArticleCard>('articles', {
       select: LIST_SELECT,
-      conds: [...terbitConds(now), ['id', `not.in.(${skip.join(',')})`]],
+      conds: [...terbitConds(now), ['id', `not.in.(${seen.size ? Array.from(seen).join(',') : article.id})`]],
       order: 'published_at.desc',
-      limit: take - same.length,
+      limit: take - out.length,
     });
-    return [...same, ...others];
+    for (const a of others) {
+      if (out.length >= take) break;
+      if (seen.has(a.id)) continue;
+      out.push(a);
+      seen.add(a.id);
+    }
   }
-  return getRows<ArticleCard>('articles', {
-    select: LIST_SELECT,
-    conds: [...terbitConds(now), ['id', `neq.${article.id}`]],
-    order: 'published_at.desc',
-    limit: take,
-  });
+  return out;
 }
 
 export async function searchArticles(q: string, limit = 30): Promise<ArticleCard[]> {

@@ -227,7 +227,7 @@ export function SiteHeader({ categories = [] }: { categories?: NavCategory[] }) 
                   </a>
                 )}
                 <a href="/galeri" onClick={closeMenu}>
-                  Galeri Foto
+                  Story
                 </a>
               </div>
               <a href="/indeks" onClick={closeMenu}>
