@@ -10,7 +10,7 @@ export function ArticleGrid({ items, overlay = false }: { items: ArticleCard[]; 
         <a className="v-card" key={a.id} href={`/berita/${a.slug}`}>
           <div className="vc-media">
             <img src={urlGambar(a.cover?.key)} alt={a.cover?.alt || ''} loading="lazy" />
-            <span className="chip">{a.category?.name ?? 'Berita'}</span>
+            {overlay && <span className="chip">{a.category?.name ?? 'Berita'}</span>}
           </div>
           <div>
             {!overlay && <span className="chip">{a.category?.name ?? 'Berita'}</span>}
