@@ -678,7 +678,10 @@ img{max-width:100%}
   .mobile-menu{display:flex;position:fixed;inset:0;z-index:60}
   .mobile-menu-backdrop{flex:1;background:#0006}
   .mobile-menu-panel{width:320px;max-width:88vw;background:var(--card);height:100%;overflow-y:auto;padding:16px;box-shadow:2px 0 16px #0003;display:flex;flex-direction:column;gap:10px;border-right:4px solid var(--green)}
-  .mm-brand{font-size:22px;font-weight:800;letter-spacing:-.5px;padding:2px 4px 6px;border-bottom:2px solid #e2f3e8}
+  .mm-brand{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:22px;font-weight:800;letter-spacing:-.5px;padding:2px 4px 6px;border-bottom:2px solid #e2f3e8}
+  .mm-theme{width:36px;height:36px;border-radius:50%;background:#eaf6ef;color:#0b3f28;display:grid;place-items:center;flex:none;border:1px solid #cfe8d9}
+  .mm-theme svg{width:19px;height:19px}
+  body.dark .mm-theme{background:#12241c;color:#3fe077;border-color:#244435}
   .mm-brand .lg-a{color:#0a5f34}.mm-brand .lg-b{color:var(--green)}
   body.dark .mm-brand .lg-a{color:#fff}
   .mobile-menu-links{display:flex;flex-direction:column;gap:8px}
