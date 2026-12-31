@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import QRCode from 'qrcode';
-import { getOne, updateRows } from '@/lib/supabase';
+import { dbConfigured, getOne, updateRows } from '@/lib/supabase';
 import type { User } from '@/lib/types';
 import { createSession, PENDING_2FA_COOKIE } from '@/lib/auth';
 import { clientIp, logAudit, readJson } from '@/lib/audit';
@@ -36,6 +36,15 @@ function catatGagal(key: string) {
 
 /** POST /api/admin/auth/login { email, password } */
 export async function POST(req: Request) {
+  try {
+    return await handlePost(req);
+  } catch (e) {
+    console.error('Login admin gagal:', e);
+    return NextResponse.json({ error: 'Terjadi kesalahan server. Coba lagi atau hubungi admin.' }, { status: 500 });
+  }
+}
+
+async function handlePost(req: Request) {
   const ip = clientIp(req);
   const origin = req.headers.get('origin');
   const host = req.headers.get('host');
@@ -47,6 +56,15 @@ export async function POST(req: Request) {
     } catch {
       return NextResponse.json({ error: 'Asal permintaan tidak valid.' }, { status: 403 });
     }
+  }
+
+  if (!dbConfigured()) {
+    console.error('Login admin gagal: env Supabase belum diatur.');
+    return NextResponse.json({ error: 'Server belum dikonfigurasi (database). Hubungi admin.' }, { status: 503 });
+  }
+  if (!/^[0-9a-fA-F]{64}$/.test(process.env.APP_SECRET ?? '')) {
+    console.error('Login admin gagal: APP_SECRET belum diatur (harus 64 karakter hex).');
+    return NextResponse.json({ error: 'Server belum dikonfigurasi (APP_SECRET). Hubungi admin.' }, { status: 503 });
   }
 
   const body = await readJson<{ email?: unknown; password?: unknown }>(req);

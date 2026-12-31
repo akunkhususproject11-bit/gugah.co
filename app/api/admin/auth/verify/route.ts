@@ -14,6 +14,15 @@ const MAX_GAGAL = 5;
 const WINDOW_MS = 5 * 60 * 1000;
 
 export async function POST(req: Request) {
+  try {
+    return await handlePost(req);
+  } catch (e) {
+    console.error('Verifikasi 2FA gagal:', e);
+    return NextResponse.json({ error: 'Terjadi kesalahan server. Coba lagi atau hubungi admin.' }, { status: 500 });
+  }
+}
+
+async function handlePost(req: Request) {
   const ip = clientIp(req);
   const origin = req.headers.get('origin');
   const host = req.headers.get('host');
