@@ -11,7 +11,7 @@ import {
   getStories,
   urlGambarBeranda,
 } from '@/lib/queries';
-import { bacaMenit, formatTanggalBerita } from '@/lib/format';
+import { formatTanggalBerita } from '@/lib/format';
 
 export default async function HomePage() {
   const [headlines, latest, popular, recommendations, stories, banners, breaking] = await Promise.all([
@@ -91,7 +91,7 @@ export default async function HomePage() {
                     <svg>
                       <use href="#i-clock" />
                     </svg>
-                    {formatTanggalBerita(a.publishedAt)} <i>•</i> {bacaMenit(a.body)} min baca
+                    {formatTanggalBerita(a.publishedAt)}
                   </p>
                 </div>
               </article>

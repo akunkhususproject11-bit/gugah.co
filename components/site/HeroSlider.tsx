@@ -84,13 +84,6 @@ export function HeroSlider({ slides }: { slides: Slide[] }) {
             </svg>
             <em id="heroDate">{s.date}</em>
           </span>
-          <i>•</i>
-          <span>
-            <svg>
-              <use href="#i-clock" />
-            </svg>
-            3 min baca
-          </span>
           <a href={href}>
             Baca Selengkapnya{' '}
             <svg>

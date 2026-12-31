@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { getArticleBySlug, getLatestHome, getPopularWithViews, getRelated, urlGambar } from '@/lib/queries';
-import { bacaMenit, formatTanggalBerita } from '@/lib/format';
+import { formatTanggalBerita } from '@/lib/format';
 import { getCurrentUser } from '@/lib/auth';
 import { getComments } from '@/lib/comments';
 import { getLikeInfo } from '@/lib/likes';
@@ -85,7 +85,6 @@ export default async function BeritaPage({ params }: Props) {
   const url = `${site}/berita/${a.slug}`;
   const published = a.publishedAt ? new Date(a.publishedAt) : a.createdAt;
   const latest = latestAll.filter((x) => x.id !== a.id).slice(0, 5);
-  const menit = bacaMenit(a.body);
 
   const jsonLd = {
     '@context': 'https://schema.org',
@@ -127,15 +126,19 @@ export default async function BeritaPage({ params }: Props) {
               <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
                 <path d="M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10Zm0 2c-4.42 0-8 2.24-8 5v1h16v-1c0-2.76-3.58-5-8-5Z" />
               </svg>
-              {a.author.name}
+              Penulis: {a.author.name}
             </span>
-            <i>•</i>
-            <span>
-              <svg>
-                <use href="#i-clock" />
-              </svg>
-              {menit} Menit Baca
-            </span>
+            {a.editor && (
+              <>
+                <i>•</i>
+                <span>
+                  <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
+                    <path d="M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10Zm0 2c-4.42 0-8 2.24-8 5v1h16v-1c0-2.76-3.58-5-8-5Z" />
+                  </svg>
+                  Editor: {a.editor.name}
+                </span>
+              </>
+            )}
           </p>
         </div>
       </header>

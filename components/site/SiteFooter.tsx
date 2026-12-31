@@ -173,7 +173,7 @@ export function SiteFooter() {
         </div>
       </div>
       <div className="f-bottom">
-        <span>© 2026 GUGAH.CO. Hak cipta dilindungi.</span>
+        <span>© 2026 GUGAH.CO. Hak cipta dilindungi undang-undang.</span>
         <span>Informasi Aktual, Terpercaya, dan Inspiratif</span>
       </div>
     </footer>
