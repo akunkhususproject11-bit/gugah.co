@@ -5,11 +5,11 @@ import { StoryGallery } from '@/components/site/StoryGallery';
 
 export const metadata: Metadata = {
   title: 'Story',
-  description: 'Galeri foto GUGAH.CO: momen penting dalam gambar, dikelompokkan per kategori.',
+  description: 'Story GUGAH.CO: momen penting dalam gambar, dikelompokkan per kategori.',
   alternates: { canonical: '/galeri' },
 };
 
-export default async function GaleriPage() {
+export default async function StoryPage() {
   const stories = await getStories();
   const storyData = stories.map((st) => ({
     name: st.name,

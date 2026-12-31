@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { getArticleBySlug, getLatestHome, getPopularWithViews, getRelated, urlGambar } from '@/lib/queries';
-import { bacaMenit, formatTanggal, formatTanggalBerita } from '@/lib/format';
+import { bacaMenit, formatTanggalBerita } from '@/lib/format';
 import { getCurrentUser } from '@/lib/auth';
 import { getComments } from '@/lib/comments';
 import { getLikeInfo } from '@/lib/likes';
@@ -121,7 +121,7 @@ export default async function BeritaPage({ params }: Props) {
               <svg>
                 <use href="#i-calendar" />
               </svg>
-              {formatTanggal(published)}
+              {formatTanggalBerita(published)}
             </span>
             <i>•</i>
             <span>

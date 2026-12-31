@@ -64,6 +64,13 @@ export function urlGambar(key: string | null | undefined): string {
   return key ? `/media/${key}` : '';
 }
 
+/** Versi 1200 x 675 px (16:9) untuk gambar beranda; pakai file asli bila varian tidak ada. */
+export function urlGambarBeranda(key: string | null | undefined): string {
+  if (!key) return '';
+  const varian = key.startsWith('uploads/') ? key.replace(/\.(jpe?g|png|webp)$/i, '-16x9.jpg') : '';
+  return `/media/${varian || key}`;
+}
+
 export async function getCategories(): Promise<Category[]> {
   return getRows<Category>('categories', { order: 'sort_order.asc,name.asc' });
 }
@@ -270,20 +277,6 @@ export async function getRelated(article: ArticleFull, take = 6): Promise<Articl
     }
   }
 
-  if (out.length < take) {
-    const others = await getRows<ArticleCard>('articles', {
-      select: LIST_SELECT,
-      conds: [...terbitConds(now), ['id', `not.in.(${seen.size ? Array.from(seen).join(',') : article.id})`]],
-      order: 'published_at.desc',
-      limit: take - out.length,
-    });
-    for (const a of others) {
-      if (out.length >= take) break;
-      if (seen.has(a.id)) continue;
-      out.push(a);
-      seen.add(a.id);
-    }
-  }
   return out;
 }
 

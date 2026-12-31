@@ -9,7 +9,7 @@ import {
   getPopular,
   getRecommendations,
   getStories,
-  urlGambar,
+  urlGambarBeranda,
 } from '@/lib/queries';
 import { bacaMenit, formatTanggalBerita } from '@/lib/format';
 
@@ -30,7 +30,7 @@ export default async function HomePage() {
     title: a.title,
     desc: a.excerpt,
     date: formatTanggalBerita(a.publishedAt),
-    img: urlGambar(a.cover?.key),
+    img: urlGambarBeranda(a.cover?.key),
   }));
 
   const storyData = stories.map((st) => ({
@@ -40,7 +40,7 @@ export default async function HomePage() {
       slug: a.slug,
       title: a.title,
       date: formatTanggalBerita(a.publishedAt),
-      img: urlGambar(a.cover?.key),
+      img: urlGambarBeranda(a.cover?.key),
     })),
   }));
 
@@ -81,7 +81,7 @@ export default async function HomePage() {
             </div>
             {latest.map((a) => (
               <article className="news searchable" key={a.id} data-go={`/berita/${a.slug}`}>
-                <img src={urlGambar(a.cover?.key)} alt="" loading="lazy" decoding="async" />
+                <img src={urlGambarBeranda(a.cover?.key)} alt="" loading="lazy" decoding="async" />
                 <div>
                   <span className={`chip${chipClass(a.category?.slug) ? ' ' + chipClass(a.category?.slug) : ''}`}>
                     {a.category?.name ?? 'Berita'}
@@ -122,7 +122,7 @@ export default async function HomePage() {
                       {formatTanggalBerita(a.publishedAt)}
                     </p>
                   </div>
-                  <img src={urlGambar(a.cover?.key)} alt="" loading="lazy" decoding="async" />
+                  <img src={urlGambarBeranda(a.cover?.key)} alt="" loading="lazy" decoding="async" />
                 </li>
               ))}
             </ol>
@@ -141,7 +141,7 @@ export default async function HomePage() {
             <div id="recList">
               {recommendations.map((a) => (
                 <article className="news searchable" key={a.id} data-go={`/berita/${a.slug}`}>
-                  <img src={urlGambar(a.cover?.key)} alt="" loading="lazy" decoding="async" />
+                  <img src={urlGambarBeranda(a.cover?.key)} alt="" loading="lazy" decoding="async" />
                   <div>
                     <span className="chip">{a.category?.name ?? 'Berita'}</span>
                     <h3>{a.title}</h3>
@@ -156,7 +156,7 @@ export default async function HomePage() {
 
       <section className="cats">
         {banners.map((c) => (
-          <a key={c.id} href={`/kategori/${c.slug}`} style={{ ['--bg' as string]: `url(${urlGambar(c.coverKey)})` }}>
+          <a key={c.id} href={`/kategori/${c.slug}`} style={{ ['--bg' as string]: `url(${urlGambarBeranda(c.coverKey)})` }}>
             <svg>
               <use href={`#${c.icon}`} />
             </svg>

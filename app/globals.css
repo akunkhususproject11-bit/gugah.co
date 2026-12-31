@@ -694,9 +694,9 @@ img{max-width:100%}
 @media (max-width:999px){
   .top-grid .col-main,.top-grid .col-side{display:contents}
   .top-grid .hero{order:1}
-  .top-grid .recommend{order:2}
   .top-grid .latest{order:3}
   .top-grid .popular{order:4}
+  .top-grid .card.recommend{order:2}
 }
 
 /* Tombol bagikan: hanya logo media sosial */
