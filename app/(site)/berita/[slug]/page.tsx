@@ -28,11 +28,6 @@ async function siteUrl(): Promise<string> {
   return 'http://localhost:3000';
 }
 
-function formatViews(n: number): string {
-  if (n >= 1000) return `${(n / 1000).toFixed(1).replace(/\.0$/, '')}K`;
-  return String(n);
-}
-
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const a = await getArticleBySlug(slug);
@@ -266,13 +261,6 @@ export default async function BeritaPage({ params }: Props) {
                       {formatTanggalBerita(p.publishedAt)}
                     </p>
                   </div>
-                  <span className="ap-views">
-                    <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2">
-                      <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12Z" />
-                      <circle cx="12" cy="12" r="3" />
-                    </svg>
-                    {formatViews(p.views)}
-                  </span>
                 </a>
               </li>
             ))}
