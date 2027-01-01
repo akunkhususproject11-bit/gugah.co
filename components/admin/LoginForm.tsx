@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 
 type Setup2FA = { qr: string; secret: string };
+type Popup = { type: 'ok' | 'err'; title: string; message: string };
 
 /** Login CMS: email + kata sandi, lalu kode 2FA (wajib untuk Master Admin & Editor). */
 export function LoginForm() {
@@ -12,9 +13,18 @@ export function LoginForm() {
   const [showPw, setShowPw] = useState(false);
   const [code, setCode] = useState('');
   const [setup, setSetup] = useState<Setup2FA | null>(null);
-  const [error, setError] = useState('');
+  const [popup, setPopup] = useState<Popup | null>(null);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState(true);
+
+  const showErr = (title: string, message: string) => setPopup({ type: 'err', title, message });
+  // Tampilkan pop up berhasil, lalu arahkan ke dasbor setelah animasi garis selesai.
+  const goSuccess = (redirect?: string) => {
+    setPopup({ type: 'ok', title: 'Berhasil masuk', message: 'Anda akan diarahkan ke dasbor CMS.' });
+    window.setTimeout(() => {
+      window.location.href = redirect || '/admin';
+    }, 1300);
+  };
 
   // Pesan error dari login Google (dikembalikan lewat ?error=...).
   useEffect(() => {
@@ -28,12 +38,12 @@ export function LoginForm() {
       'google-akun': 'Email Google ini tidak terdaftar sebagai kontributor aktif.',
       'google-peran': 'Login Google hanya untuk akun kontributor. Penulis, admin, dan editor tetap memakai kata sandi.',
     };
-    setError(map[code] ?? 'Login Google gagal. Coba lagi.');
+    setPopup({ type: 'err', title: 'Login Google gagal', message: map[code] ?? 'Login Google gagal. Coba lagi.' });
   }, []);
 
   const login = async (e: FormEvent) => {
     e.preventDefault();
-    setError('');
+    setPopup(null);
     setBusy(true);
     try {
       const res = await fetch('/api/admin/auth/login', {
@@ -43,7 +53,7 @@ export function LoginForm() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(data.error || 'Gagal masuk.');
+        showErr('Gagal masuk', data.error || 'Email atau kata sandi salah. Coba lagi.');
         return;
       }
       if (data.need2fa) {
@@ -51,9 +61,9 @@ export function LoginForm() {
         setStep('totp');
         return;
       }
-      window.location.href = data.redirect || '/admin';
+      goSuccess(data.redirect);
     } catch {
-      setError('Koneksi gagal. Coba lagi.');
+      showErr('Koneksi gagal', 'Tidak dapat menghubungi server. Periksa koneksi Anda, lalu coba lagi.');
     } finally {
       setBusy(false);
     }
@@ -61,7 +71,7 @@ export function LoginForm() {
 
   const verify = async (e: FormEvent) => {
     e.preventDefault();
-    setError('');
+    setPopup(null);
     setBusy(true);
     try {
       const res = await fetch('/api/admin/auth/verify', {
@@ -71,12 +81,12 @@ export function LoginForm() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(data.error || 'Kode 2FA salah.');
+        showErr('Verifikasi gagal', data.error || 'Kode 2FA salah. Coba lagi.');
         return;
       }
-      window.location.href = data.redirect || '/admin';
+      goSuccess(data.redirect);
     } catch {
-      setError('Koneksi gagal. Coba lagi.');
+      showErr('Koneksi gagal', 'Tidak dapat menghubungi server. Periksa koneksi Anda, lalu coba lagi.');
     } finally {
       setBusy(false);
     }
@@ -85,20 +95,19 @@ export function LoginForm() {
   return (
     <div className="adm-login al-login">
       <div className="al-bg" aria-hidden="true">
-        <div className="al-photo" />
-        <svg className="al-wave-top" viewBox="0 0 900 190" preserveAspectRatio="none">
-          <path fill="#d9f0e2" d="M120 0H900V150C740 184 570 168 440 126C310 84 210 34 120 0Z" />
-          <path fill="#8fd453" d="M300 0H900V100C760 126 630 104 505 62C440 40 367 18 300 0Z" />
-          <path fill="#0e7a3c" d="M470 0H900V58C795 80 690 58 606 27C560 11 516 4 470 0Z" />
-        </svg>
-        <span className="al-dots al-dots-tl" />
-        <img className="al-wayang" src="/images/login-wayang.jpg" alt="" />
-        <svg className="al-wave-bottom" viewBox="0 0 1440 140" preserveAspectRatio="none">
-          <path fill="#bfe8c8" d="M0 60C220 20 420 35 620 65C840 98 1030 110 1230 70C1320 52 1380 30 1440 14V140H0Z" />
-          <path fill="#3fae55" d="M0 92C240 58 430 70 650 98C880 128 1090 130 1290 90C1360 76 1400 60 1440 48V140H0Z" />
-          <path fill="#0c6e35" d="M0 118C260 88 470 100 690 120C920 140 1130 138 1440 92V140H0Z" />
-        </svg>
-        <span className="al-dots al-dots-br" />
+        <picture className="al-bg-photo">
+          <source media="(max-width: 640px)" srcSet="/images/login-bg-900.webp" type="image/webp" />
+          <source srcSet="/images/login-bg.webp" type="image/webp" />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/images/login-bg.jpg" alt="" fetchPriority="high" />
+        </picture>
+        {['l1', 'l2', 'l3', 'l4', 'l5', 'l6'].map((k) => (
+          <span key={k} className={`al-leaf ${k}`}>
+            <svg viewBox="0 0 40 40">
+              <path d="M35 4C18 4 8 12 5 26c-.3 2-.2 4 .4 6 1.6-9 6.8-15 16.6-19-6.4 5-10.4 11-12 20 12 1 25-7 25-29Z" />
+            </svg>
+          </span>
+        ))}
       </div>
 
       {toast && (
@@ -111,38 +120,31 @@ export function LoginForm() {
           </svg>
           <span>Portal berita — ruang kerja redaksi!</span>
           <button type="button" aria-label="Tutup pemberitahuan" onClick={() => setToast(false)}>
-            ×
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="m9 5 7 7-7 7" />
+            </svg>
           </button>
         </div>
       )}
 
       <div className="al-wrap">
-        <div className="al-brand">
-          <div className="al-brand-row">
-            <svg className="al-mark" viewBox="0 0 100 88" aria-hidden="true">
-              <path fill="#128a45" d="M46 38C48 18 64 6 90 4C80 24 66 38 46 38Z" />
-              <path fill="#45bf3a" d="M8 50C22 32 42 28 58 36C44 52 28 56 8 50Z" />
-              <path fill="#8fd94a" d="M18 72C26 56 40 49 56 52C46 68 34 75 18 72Z" />
-            </svg>
-            <div>
-              <h1 className="al-brand-name">
-                GUGAH<span>.CMS</span>
-              </h1>
-              <p className="al-brand-sub">Purwakarta Lebih Digital</p>
-            </div>
-          </div>
-          <p className="al-slogan">Berkarya · Berinovasi · Melayani</p>
-        </div>
-
         <div className="adm-login-card al-card">
           <div className="al-card-head">
-            <div className="al-card-title">
-              GUGAH<span>.CMS</span>
+            <div className="al-card-brand">
+              <svg className="al-mark" viewBox="0 0 100 88" aria-hidden="true">
+                <path fill="#128a45" d="M46 38C48 18 64 6 90 4C80 24 66 38 46 38Z" />
+                <path fill="#45bf3a" d="M8 50C22 32 42 28 58 36C44 52 28 56 8 50Z" />
+                <path fill="#8fd94a" d="M18 72C26 56 40 49 56 52C46 68 34 75 18 72Z" />
+              </svg>
+              <div>
+                <h1 className="al-card-title">
+                  GUGAH<span>.CMS</span>
+                </h1>
+                <p className="al-card-sub">Purwakarta Lebih Digital</p>
+              </div>
             </div>
-            <span className="al-card-bar" />
+            <p className="al-slogan">Berkarya · Berinovasi · Melayani</p>
           </div>
-
-          {error && <div className="adm-msg err">{error}</div>}
 
           {step === 'login' && (
             <form onSubmit={login} className="al-form">
@@ -212,13 +214,6 @@ export function LoginForm() {
                 </svg>
                 {busy ? 'Memproses…' : 'Masuk'}
               </button>
-              <p className="al-note">
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path fill="#12954a" d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5l-8-3Z" />
-                  <path fill="#fff" d="m10.7 15.4-3-3 1.4-1.4 1.6 1.6 3.8-3.8 1.4 1.4-5.2 5.2Z" />
-                </svg>
-                <span>Master Admin, Editor, dan Penulis wajib memakai kode 2FA (aplikasi authenticator).</span>
-              </p>
             </form>
           )}
 
@@ -267,7 +262,7 @@ export function LoginForm() {
                     e.preventDefault();
                     setStep('login');
                     setCode('');
-                    setError('');
+                    setPopup(null);
                   }}
                 >
                   ← Kembali
@@ -277,6 +272,42 @@ export function LoginForm() {
           )}
         </div>
       </div>
+
+      {popup && (
+        <div
+          className="al-pop-scrim"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && popup.type === 'err') setPopup(null);
+          }}
+        >
+          <div className={`al-pop ${popup.type}`} role="alertdialog" aria-modal="true" aria-live="assertive">
+            <span className="al-pop-ico" aria-hidden="true">
+              {popup.type === 'ok' ? (
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="m5 12.5 4.6 4.6L19 7.5" />
+                </svg>
+              ) : (
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M12 7.5v6" />
+                  <circle cx="12" cy="17.2" r="1.1" fill="currentColor" stroke="none" />
+                  <path d="M10.3 3.9 2.6 17.2A1.8 1.8 0 0 0 4.2 20h15.6a1.8 1.8 0 0 0 1.6-2.8L13.7 3.9a2 2 0 0 0-3.4 0Z" />
+                </svg>
+              )}
+            </span>
+            <b className="al-pop-title">{popup.title}</b>
+            <p className="al-pop-msg">{popup.message}</p>
+            {popup.type === 'err' ? (
+              <button type="button" className="al-pop-btn" onClick={() => setPopup(null)} autoFocus>
+                Coba lagi
+              </button>
+            ) : (
+              <div className="al-pop-bar" aria-hidden="true">
+                <i />
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
