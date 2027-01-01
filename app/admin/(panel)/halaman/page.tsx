@@ -7,6 +7,7 @@ import { isMasterAdmin } from '@/lib/rbac';
 import { formatTanggalWaktu } from '@/lib/format';
 import { simpanHalaman } from '@/app/admin/actions';
 import { AdmHero } from '@/components/admin/AdmHero';
+import { AdminFlash } from '@/components/admin/AdminFlash';
 
 export const metadata: Metadata = { title: 'Halaman Statis' };
 
@@ -26,7 +27,7 @@ export default async function AdminHalamanPage({ searchParams }: Props) {
         title="Halaman Statis"
         subtitle="Tentang Kami, Redaksi, Pedoman Media Siber, Kebijakan Privasi, Disclaimer, Pasang Iklan, Kontak. Isi berupa HTML sederhana (paragraf, tautan, daftar)."
       />
-      {sp.pesan && <div className={`adm-msg ${sp.tipe === 'err' ? 'err' : 'ok'}`}>{sp.pesan}</div>}
+      <AdminFlash pesan={sp.pesan} tipe={sp.tipe} />
 
       {pages.map((p) => (
         <div className="adm-card" key={p.slug}>

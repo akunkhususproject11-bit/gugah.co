@@ -5,6 +5,7 @@ import type { ArticleStatus } from '@/lib/types';
 import { STATUS_LABEL, TYPE_LABEL } from '@/lib/rbac';
 import { formatTanggalWaktu } from '@/lib/format';
 import { Icon, type IconName } from './Icon';
+import { AdminPopup, type AdminNotice } from './AdminPopup';
 
 export type PlacementItem = {
   id: string;
@@ -53,7 +54,7 @@ export function PlacementManager({ initial, articles, categories }: Props) {
   const [startsAt, setStartsAt] = useState('');
   const [endsAt, setEndsAt] = useState('');
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [msg, setMsg] = useState<AdminNotice | null>(null);
 
   const load = async () => {
     const res = await fetch('/api/admin/placements');
@@ -99,7 +100,7 @@ export function PlacementManager({ initial, articles, categories }: Props) {
         payload.articleId = categoryId && leadId ? leadId : null;
       } else {
         if (!articleId) {
-          setMsg({ type: 'err', text: 'Pilih artikel terlebih dahulu.' });
+          setMsg({ type: 'err', title: 'Artikel belum dipilih', message: 'Pilih artikel terlebih dahulu.' });
           return;
         }
         payload.articleId = articleId;
@@ -111,7 +112,7 @@ export function PlacementManager({ initial, articles, categories }: Props) {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setMsg({ type: 'err', text: data.error || 'Gagal menambah penempatan.' });
+        setMsg({ type: 'err', title: 'Gagal menambah', message: data.error || 'Gagal menambah penempatan.' });
         return;
       }
       setArticleId('');
@@ -119,7 +120,7 @@ export function PlacementManager({ initial, articles, categories }: Props) {
       setCategoryId('');
       setStartsAt('');
       setEndsAt('');
-      setMsg({ type: 'ok', text: `${TYPE_LABEL[tab]} ditambahkan.` });
+      setMsg({ type: 'ok', title: 'Penempatan ditambahkan', message: `${TYPE_LABEL[tab]} berhasil ditambahkan.` });
       await load();
     } finally {
       setBusy(false);
@@ -132,7 +133,7 @@ export function PlacementManager({ initial, articles, categories }: Props) {
     if (!other) return;
     setBusy(true);
     try {
-      await Promise.all([
+      const [r1, r2] = await Promise.all([
         fetch(`/api/admin/placements/${p.id}`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
@@ -144,7 +145,12 @@ export function PlacementManager({ initial, articles, categories }: Props) {
           body: JSON.stringify({ position: p.position }),
         }),
       ]);
+      if (!r1.ok || !r2.ok) {
+        setMsg({ type: 'err', title: 'Gagal menggeser urutan', message: 'Urutan penempatan tidak berubah. Coba lagi.' });
+        return;
+      }
       await load();
+      setMsg({ type: 'ok', title: 'Urutan diperbarui', message: 'Urutan penempatan sudah disimpan.' });
     } finally {
       setBusy(false);
     }
@@ -157,10 +163,11 @@ export function PlacementManager({ initial, articles, categories }: Props) {
       const res = await fetch(`/api/admin/placements/${p.id}`, { method: 'DELETE' });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
-        setMsg({ type: 'err', text: data.error || 'Gagal menghapus.' });
+        setMsg({ type: 'err', title: 'Gagal menghapus', message: data.error || 'Gagal menghapus.' });
         return;
       }
       await load();
+      setMsg({ type: 'ok', title: 'Penempatan dihapus', message: 'Penempatan sudah dihapus dari beranda.' });
     } finally {
       setBusy(false);
     }
@@ -189,7 +196,7 @@ export function PlacementManager({ initial, articles, categories }: Props) {
 
   return (
     <>
-      {msg && <div className={`adm-msg ${msg.type}`}>{msg.text}</div>}
+      <AdminPopup notice={msg} onClose={() => setMsg(null)} />
 
       <div className="adm-tabs">
         {TABS.map((t) => (

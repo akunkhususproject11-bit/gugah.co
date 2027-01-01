@@ -7,10 +7,11 @@ import { isEditor, STATUS_LABEL } from '@/lib/rbac';
 import { formatTanggalWaktu } from '@/lib/format';
 import { AdmHero } from '@/components/admin/AdmHero';
 import { Icon } from '@/components/admin/Icon';
+import { AdminFlash } from '@/components/admin/AdminFlash';
 
 export const metadata: Metadata = { title: 'Artikel' };
 
-type Props = { searchParams: Promise<{ status?: string; q?: string; page?: string }> };
+type Props = { searchParams: Promise<{ status?: string; q?: string; page?: string; pesan?: string; tipe?: string }> };
 const STATUSES: ArticleStatus[] = ['draft', 'review', 'scheduled', 'published', 'archived'];
 const PER_PAGE = 20;
 
@@ -67,6 +68,8 @@ export default async function AdminArtikelPage({ searchParams }: Props) {
         title="Artikel"
         subtitle={`${isEditor(user.role) ? 'Semua artikel redaksi.' : 'Artikel milik Anda.'} ${total} artikel.`}
       />
+
+      <AdminFlash pesan={sp.pesan} tipe={sp.tipe} />
 
       <div className="adm-tabs">
         <a href={qs({ q })} className={!status ? 'on' : undefined}>

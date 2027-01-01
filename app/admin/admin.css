@@ -721,3 +721,11 @@ body:has(.adm), body:has(.adm-login) { background: #edf6f0; color: #12302a; over
 @media (prefers-reduced-motion: reduce) {
   .al-pop-scrim, .al-pop, .al-pop-bar i { animation-duration: .01s; }
 }
+/* Pop up informasi aksi CMS (berhasil / gagal). Memakai dasar .al-pop dari login. */
+.al-pop.admin .al-pop-bar i { animation-duration: 2.8s; }
+.al-pop-x {
+  position: absolute; top: 12px; right: 12px; width: 32px; height: 32px; display: grid; place-items: center;
+  border-radius: 50%; border: 0; cursor: pointer; color: #4c6a5a; background: rgba(15, 110, 60, .08); transition: background .15s;
+}
+.al-pop-x:hover { background: rgba(15, 110, 60, .16); }
+.al-pop-x svg { width: 15px; height: 15px; }

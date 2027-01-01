@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from 'react';
 import type { Role } from '@/lib/types';
 import { ROLE_LABEL } from '@/lib/rbac';
+import { AdminPopup, type AdminNotice } from './AdminPopup';
 
 export type UserItem = {
   id: string;
@@ -23,7 +24,7 @@ export function UserManager({ initial, currentUserId }: { initial: UserItem[]; c
   const [password, setPassword] = useState('');
   const [role, setRole] = useState<Role>('penulis');
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [msg, setMsg] = useState<AdminNotice | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [editName, setEditName] = useState('');
   const [editEmail, setEditEmail] = useState('');
@@ -45,7 +46,7 @@ export function UserManager({ initial, currentUserId }: { initial: UserItem[]; c
     try {
       const { ok, data } = await req('POST', '/api/admin/users', { name, email, password, role });
       if (!ok) {
-        setMsg({ type: 'err', text: data.error || 'Gagal membuat akun.' });
+        setMsg({ type: 'err', title: 'Gagal membuat akun', message: data.error || 'Gagal membuat akun.' });
         return;
       }
       setUsers((prev) => [...prev, { ...data.user, articles: 0 }]);
@@ -53,23 +54,23 @@ export function UserManager({ initial, currentUserId }: { initial: UserItem[]; c
       setEmail('');
       setPassword('');
       setRole('penulis');
-      setMsg({ type: 'ok', text: `Akun ${data.user.email} dibuat.` });
+      setMsg({ type: 'ok', title: 'Akun dibuat', message: `Akun ${data.user.email} berhasil dibuat.` });
     } finally {
       setBusy(false);
     }
   };
 
-  const ubah = async (id: string, patch: Record<string, unknown>, sukses: string) => {
+  const ubah = async (id: string, patch: Record<string, unknown>, sukses: string, judul = 'Akun diperbarui') => {
     setMsg(null);
     setBusy(true);
     try {
       const { ok, data } = await req('PATCH', `/api/admin/users/${id}`, patch);
       if (!ok) {
-        setMsg({ type: 'err', text: data.error || 'Gagal memperbarui akun.' });
+        setMsg({ type: 'err', title: 'Gagal memperbarui akun', message: data.error || 'Gagal memperbarui akun.' });
         return;
       }
       setUsers((prev) => prev.map((u) => (u.id === id ? { ...u, ...data.user } : u)));
-      setMsg({ type: 'ok', text: sukses });
+      setMsg({ type: 'ok', title: judul, message: sukses });
     } finally {
       setBusy(false);
     }
@@ -88,10 +89,10 @@ export function UserManager({ initial, currentUserId }: { initial: UserItem[]; c
   };
   const simpanEdit = async (u: UserItem) => {
     if (editName.trim().length < 2) {
-      setMsg({ type: 'err', text: 'Nama minimal 2 karakter.' });
+      setMsg({ type: 'err', title: 'Nama terlalu pendek', message: 'Nama minimal 2 karakter.' });
       return;
     }
-    await ubah(u.id, { name: editName.trim(), email: editEmail.trim() }, `Akun ${editEmail.trim()} diperbarui.`);
+    await ubah(u.id, { name: editName.trim(), email: editEmail.trim() }, `Data akun ${editEmail.trim()} diperbarui.`, 'Akun diperbarui');
     batalEdit();
   };
 
@@ -99,10 +100,10 @@ export function UserManager({ initial, currentUserId }: { initial: UserItem[]; c
     const baru = window.prompt(`Kata sandi baru untuk ${u.email} (minimal 8 karakter):`);
     if (!baru) return;
     if (baru.length < 8) {
-      setMsg({ type: 'err', text: 'Kata sandi minimal 8 karakter.' });
+      setMsg({ type: 'err', title: 'Kata sandi terlalu pendek', message: 'Kata sandi minimal 8 karakter.' });
       return;
     }
-    ubah(u.id, { password: baru }, `Kata sandi ${u.email} diperbarui. Semua sesi lama dicabut.`);
+    ubah(u.id, { password: baru }, `Kata sandi ${u.email} diperbarui. Semua sesi lama dicabut.`, 'Kata sandi diperbarui');
   };
 
   const hapus = async (u: UserItem) => {
@@ -112,11 +113,11 @@ export function UserManager({ initial, currentUserId }: { initial: UserItem[]; c
     try {
       const { ok, data } = await req('DELETE', `/api/admin/users/${u.id}`);
       if (!ok) {
-        setMsg({ type: 'err', text: data.error || 'Gagal menghapus akun.' });
+        setMsg({ type: 'err', title: 'Gagal menghapus akun', message: data.error || 'Gagal menghapus akun.' });
         return;
       }
       setUsers((prev) => prev.filter((x) => x.id !== u.id));
-      setMsg({ type: 'ok', text: `Akun ${u.email} dihapus.` });
+      setMsg({ type: 'ok', title: 'Akun dihapus', message: `Akun ${u.email} sudah dihapus.` });
     } finally {
       setBusy(false);
     }
@@ -124,7 +125,7 @@ export function UserManager({ initial, currentUserId }: { initial: UserItem[]; c
 
   return (
     <>
-      {msg && <div className={`adm-msg ${msg.type}`}>{msg.text}</div>}
+      <AdminPopup notice={msg} onClose={() => setMsg(null)} />
 
       <div className="adm-card">
         <h2>Tambah pengguna</h2>
@@ -198,7 +199,7 @@ export function UserManager({ initial, currentUserId }: { initial: UserItem[]; c
                       style={{ minWidth: 140 }}
                       value={u.role}
                       disabled={busy}
-                      onChange={(e) => ubah(u.id, { role: e.target.value }, `Peran ${u.email} diubah.`)}
+                      onChange={(e) => ubah(u.id, { role: e.target.value }, `Peran ${u.email} diubah.`, 'Peran diubah')}
                       aria-label={`Peran ${u.name}`}
                     >
                       {ROLES.map((r) => (
@@ -215,7 +216,7 @@ export function UserManager({ initial, currentUserId }: { initial: UserItem[]; c
                         className="adm-btn ghost sm"
                         type="button"
                         disabled={busy}
-                        onClick={() => ubah(u.id, { isActive: !u.isActive }, `Akun ${u.email} ${!u.isActive ? 'diaktifkan' : 'dinonaktifkan'}.`)}
+                        onClick={() => ubah(u.id, { isActive: !u.isActive }, `Akun ${u.email} ${!u.isActive ? 'diaktifkan' : 'dinonaktifkan'}.`, !u.isActive ? 'Akun diaktifkan' : 'Akun dinonaktifkan')}
                       >
                         {u.isActive ? 'Nonaktifkan' : 'Aktifkan'}
                       </button>

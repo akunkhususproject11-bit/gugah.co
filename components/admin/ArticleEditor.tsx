@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import type { ArticleStatus, Role } from '@/lib/types';
 import { STATUS_LABEL } from '@/lib/rbac';
 import { formatTanggalWaktu, wibDateInput } from '@/lib/format';
+import { AdminPopup, type AdminNotice } from './AdminPopup';
 
 export type EditorArticle = {
   id: string;
@@ -62,7 +63,7 @@ export function ArticleEditor({ article, revisions, categories, media, role, use
   const [slug, setSlug] = useState(article?.slug ?? '');
   const [publishedAt, setPublishedAt] = useState(article?.publishedAt ? wibDateInput(article.publishedAt) : '');
   const [note, setNote] = useState('');
-  const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [msg, setMsg] = useState<AdminNotice | null>(null);
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState(false);
   const [dirty, setDirty] = useState(false);
@@ -116,7 +117,7 @@ export function ArticleEditor({ article, revisions, categories, media, role, use
     const url = window.prompt('URL tautan (mulai dengan https:// atau /):');
     if (!url) return;
     if (!/^(https?:\/\/|\/)/i.test(url.trim())) {
-      window.alert('URL harus diawali https:// atau /.');
+      setMsg({ type: 'err', title: 'Tautan tidak valid', message: 'URL harus diawali https:// atau /.' });
       return;
     }
     exec('createLink', url.trim());
@@ -136,11 +137,11 @@ export function ArticleEditor({ article, revisions, categories, media, role, use
     if (!f || !canEdit) return;
     setMsg(null);
     if (!['image/jpeg', 'image/png', 'image/webp'].includes(f.type)) {
-      setMsg({ type: 'err', text: 'Format harus JPG, PNG, atau WebP.' });
+      setMsg({ type: 'err', title: 'Format gambar salah', message: 'Format harus JPG, PNG, atau WebP.' });
       return;
     }
     if (f.size <= 0 || f.size > 8 * 1024 * 1024) {
-      setMsg({ type: 'err', text: 'Ukuran gambar maksimal 8 MB.' });
+      setMsg({ type: 'err', title: 'Ukuran gambar terlalu besar', message: 'Ukuran gambar maksimal 8 MB.' });
       return;
     }
     setUploading(true);
@@ -152,16 +153,16 @@ export function ArticleEditor({ article, revisions, categories, media, role, use
       const res = await fetch('/api/admin/media', { method: 'POST', body: fd });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setMsg({ type: 'err', text: data.error || 'Gagal mengunggah gambar.' });
+        setMsg({ type: 'err', title: 'Gagal mengunggah gambar', message: data.error || 'Gagal mengunggah gambar.' });
         return;
       }
       const m = data.media as { id: string; key: string; alt: string; credit: string };
       setMediaItems((prev) => [{ id: m.id, key: m.key, alt: m.alt, credit: m.credit }, ...prev]);
       insertImageObj(m);
       setDirty(true);
-      setMsg({ type: 'ok', text: 'Gambar diunggah dan disisipkan ke isi berita.' });
+      setMsg({ type: 'ok', title: 'Gambar diunggah', message: 'Gambar sudah disisipkan ke isi berita.' });
     } catch {
-      setMsg({ type: 'err', text: 'Koneksi gagal. Coba lagi.' });
+      setMsg({ type: 'err', title: 'Koneksi gagal', message: 'Tidak dapat menghubungi server. Periksa koneksi Anda, lalu coba lagi.' });
     } finally {
       setUploading(false);
       if (fileRef.current) fileRef.current.value = '';
@@ -192,7 +193,7 @@ export function ArticleEditor({ article, revisions, categories, media, role, use
   const saveFields = async (action: string) => {
     setMsg(null);
     if (title.trim().length < 3) {
-      setMsg({ type: 'err', text: 'Judul minimal 3 karakter.' });
+      setMsg({ type: 'err', title: 'Judul terlalu pendek', message: 'Judul minimal 3 karakter.' });
       return;
     }
     setBusy(true);
@@ -200,26 +201,29 @@ export function ArticleEditor({ article, revisions, categories, media, role, use
       if (!article) {
         const { ok, data } = await request('POST', '/api/admin/articles', payload());
         if (!ok) {
-          setMsg({ type: 'err', text: data.error || 'Gagal menyimpan.' });
+          setMsg({ type: 'err', title: 'Gagal menyimpan', message: data.error || 'Gagal menyimpan.' });
           return;
         }
         setDirty(false);
-        router.replace(`/admin/artikel/${data.id}`);
-        router.refresh();
+        setMsg({ type: 'ok', title: 'Artikel dibuat', message: 'Draf baru tersimpan. Halaman edit akan dibuka.' });
+        window.setTimeout(() => {
+          router.replace(`/admin/artikel/${data.id}`);
+          router.refresh();
+        }, 1100);
         return;
       }
       const data: Record<string, unknown> = { ...payload(), action, note };
       if (action === 'schedule') {
         const iso = toIsoWib(publishedAt);
         if (!iso) {
-          setMsg({ type: 'err', text: 'Isi waktu terbit terjadwal terlebih dahulu.' });
+          setMsg({ type: 'err', title: 'Jadwal belum diisi', message: 'Isi waktu terbit terjadwal terlebih dahulu.' });
           return;
         }
         data.publishedAt = iso;
       }
       const res = await request('PATCH', `/api/admin/articles/${article.id}`, data);
       if (!res.ok) {
-        setMsg({ type: 'err', text: res.data.error || 'Gagal menyimpan.' });
+        setMsg({ type: 'err', title: 'Gagal menyimpan', message: res.data.error || 'Gagal menyimpan.' });
         return;
       }
       const a = res.data.article;
@@ -229,10 +233,11 @@ export function ArticleEditor({ article, revisions, categories, media, role, use
       setDirty(false);
       setNote('');
       setSavedAt(new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }));
-      setMsg({ type: 'ok', text: action === 'save' || action === '' ? 'Perubahan disimpan.' : `Berhasil: ${labelAksi(action, a?.status)}` });
+      const hasil = hasilAksi(action);
+      setMsg({ type: 'ok', title: hasil.title, message: hasil.message });
       router.refresh();
     } catch {
-      setMsg({ type: 'err', text: 'Koneksi gagal. Coba lagi.' });
+      setMsg({ type: 'err', title: 'Koneksi gagal', message: 'Tidak dapat menghubungi server. Periksa koneksi Anda, lalu coba lagi.' });
     } finally {
       setBusy(false);
     }
@@ -245,10 +250,10 @@ export function ArticleEditor({ article, revisions, categories, media, role, use
     try {
       const res = await request('DELETE', `/api/admin/articles/${article.id}`);
       if (!res.ok) {
-        setMsg({ type: 'err', text: res.data.error || 'Gagal menghapus.' });
+        setMsg({ type: 'err', title: 'Gagal menghapus', message: res.data.error || 'Gagal menghapus.' });
         return;
       }
-      router.push('/admin/artikel');
+      router.push(`/admin/artikel?pesan=${encodeURIComponent('Artikel sudah dihapus permanen.')}&tipe=ok`);
       router.refresh();
     } finally {
       setBusy(false);
@@ -262,10 +267,11 @@ export function ArticleEditor({ article, revisions, categories, media, role, use
     try {
       const res = await request('PATCH', `/api/admin/articles/${article.id}`, { action: 'restore', revisionId });
       if (!res.ok) {
-        setMsg({ type: 'err', text: res.data.error || 'Gagal memulihkan revisi.' });
+        setMsg({ type: 'err', title: 'Gagal memulihkan revisi', message: res.data.error || 'Gagal memulihkan revisi.' });
         return;
       }
-      window.location.reload();
+      setMsg({ type: 'ok', title: 'Revisi dipulihkan', message: 'Isi artikel sudah dikembalikan ke revisi ini.' });
+      window.setTimeout(() => window.location.reload(), 1100);
     } finally {
       setBusy(false);
     }
@@ -323,7 +329,7 @@ export function ArticleEditor({ article, revisions, categories, media, role, use
         <span className={`adm-badge st-${status}`}>{STATUS_LABEL[status]}</span>
       </div>
 
-      {msg && <div className={`adm-msg ${msg.type}`}>{msg.text}</div>}
+      <AdminPopup notice={msg} onClose={() => setMsg(null)} />
 
       <div className="adm-editor-layout">
         <div>
@@ -639,6 +645,25 @@ export function ArticleEditor({ article, revisions, categories, media, role, use
       </div>
     </>
   );
+}
+
+function hasilAksi(action: string): { title: string; message: string } {
+  switch (action) {
+    case 'publish':
+      return { title: 'Artikel diterbitkan', message: 'Artikel sekarang tayang di situs.' };
+    case 'schedule':
+      return { title: 'Artikel dijadwalkan', message: 'Artikel akan terbit otomatis sesuai jadwal.' };
+    case 'archive':
+      return { title: 'Artikel diarsipkan', message: 'Artikel dipindah ke arsip dan tidak tampil di situs.' };
+    case 'submit':
+      return { title: 'Diajukan untuk review', message: 'Artikel dikirim ke editor untuk ditinjau.' };
+    case 'return':
+      return { title: 'Dikembalikan ke draf', message: 'Artikel dikembalikan ke draf untuk diperbaiki.' };
+    case 'correct':
+      return { title: 'Koreksi disimpan', message: 'Koreksi sudah tersimpan di artikel.' };
+    default:
+      return { title: 'Perubahan disimpan', message: 'Perubahan artikel sudah tersimpan.' };
+  }
 }
 
 function labelAksi(action: string, status?: string): string {

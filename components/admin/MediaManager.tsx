@@ -4,6 +4,7 @@ import { useMemo, useState, type DragEvent, type FormEvent } from 'react';
 import type { ArticleStatus, Role } from '@/lib/types';
 import { formatTanggal } from '@/lib/format';
 import { Icon } from './Icon';
+import { AdminPopup, type AdminNotice } from './AdminPopup';
 
 export type MediaItem = {
   id: string;
@@ -36,7 +37,7 @@ export function MediaManager({ initial, role, articles, canDelete }: Props) {
   const [credit, setCredit] = useState('');
   const [articleId, setArticleId] = useState('');
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [msg, setMsg] = useState<AdminNotice | null>(null);
   const [edits, setEdits] = useState<Record<string, { alt: string; credit: string }>>({});
   const [openId, setOpenId] = useState<string | null>(null);
   const [q, setQ] = useState('');
@@ -61,7 +62,7 @@ export function MediaManager({ initial, role, articles, canDelete }: Props) {
     e.preventDefault();
     setMsg(null);
     if (!file) {
-      setMsg({ type: 'err', text: 'Pilih file gambar terlebih dahulu.' });
+      setMsg({ type: 'err', title: 'File belum dipilih', message: 'Pilih file gambar terlebih dahulu.' });
       return;
     }
     setBusy(true);
@@ -74,7 +75,7 @@ export function MediaManager({ initial, role, articles, canDelete }: Props) {
       const res = await fetch('/api/admin/media', { method: 'POST', body: fd });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setMsg({ type: 'err', text: data.error || 'Gagal mengunggah.' });
+        setMsg({ type: 'err', title: 'Gagal mengunggah', message: data.error || 'Gagal mengunggah.' });
         return;
       }
       const m = data.media;
@@ -99,11 +100,11 @@ export function MediaManager({ initial, role, articles, canDelete }: Props) {
       setAlt('');
       setCredit('');
       setPage(1);
-      setMsg({ type: 'ok', text: 'Foto diunggah. Varian crop 16:9 dan 9:16 dibuat otomatis.' });
+      setMsg({ type: 'ok', title: 'Foto diunggah', message: 'Varian crop 16:9 dan 9:16 dibuat otomatis.' });
       const input = document.getElementById('media-file') as HTMLInputElement | null;
       if (input) input.value = '';
     } catch {
-      setMsg({ type: 'err', text: 'Koneksi gagal. Coba lagi.' });
+      setMsg({ type: 'err', title: 'Koneksi gagal', message: 'Tidak dapat menghubungi server. Periksa koneksi Anda, lalu coba lagi.' });
     } finally {
       setBusy(false);
     }
@@ -121,7 +122,7 @@ export function MediaManager({ initial, role, articles, canDelete }: Props) {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setMsg({ type: 'err', text: data.error || 'Gagal menyimpan.' });
+        setMsg({ type: 'err', title: 'Gagal menyimpan', message: data.error || 'Gagal menyimpan.' });
         return;
       }
       setItems((prev) => prev.map((x) => (x.id === m.id ? { ...x, alt: data.media.alt, credit: data.media.credit } : x)));
@@ -131,7 +132,7 @@ export function MediaManager({ initial, role, articles, canDelete }: Props) {
         return next;
       });
       setOpenId(null);
-      setMsg({ type: 'ok', text: 'Alt text & kredit diperbarui.' });
+      setMsg({ type: 'ok', title: 'Perubahan disimpan', message: 'Alt text & kredit foto diperbarui.' });
     } finally {
       setBusy(false);
     }
@@ -144,12 +145,12 @@ export function MediaManager({ initial, role, articles, canDelete }: Props) {
       const res = await fetch(`/api/admin/media/${m.id}`, { method: 'DELETE' });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setMsg({ type: 'err', text: data.error || 'Gagal menghapus.' });
+        setMsg({ type: 'err', title: 'Gagal menghapus', message: data.error || 'Gagal menghapus.' });
         return;
       }
       setItems((prev) => prev.filter((x) => x.id !== m.id));
       setOpenId(null);
-      setMsg({ type: 'ok', text: 'Foto dihapus.' });
+      setMsg({ type: 'ok', title: 'Foto dihapus', message: 'Foto beserta varian crop-nya sudah dihapus.' });
     } finally {
       setBusy(false);
     }
@@ -166,7 +167,7 @@ export function MediaManager({ initial, role, articles, canDelete }: Props) {
 
   return (
     <>
-      {msg && <div className={`adm-msg ${msg.type}`}>{msg.text}</div>}
+      <AdminPopup notice={msg} onClose={() => setMsg(null)} />
 
       <section className="adm-card adm-upload-card">
         <div className="adm-card-head">

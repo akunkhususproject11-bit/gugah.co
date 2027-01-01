@@ -6,6 +6,7 @@ import { getCurrentUser } from '@/lib/auth';
 import { isEditor } from '@/lib/rbac';
 import { buatKategori, hapusKategori, hapusTag, setujuiTag, ubahKategori } from '@/app/admin/actions';
 import { AdmHero } from '@/components/admin/AdmHero';
+import { AdminFlash } from '@/components/admin/AdminFlash';
 
 export const metadata: Metadata = { title: 'Kategori & Tag' };
 
@@ -70,7 +71,7 @@ export default async function AdminKategoriPage({ searchParams }: Props) {
         subtitle={`Kelola kategori (termasuk subkategori daerah) dan setujui usulan tag dari penulis (${usulan.length} usulan menunggu).`}
       />
 
-      {sp.pesan && <div className={`adm-msg ${sp.tipe === 'err' ? 'err' : 'ok'}`}>{sp.pesan}</div>}
+      <AdminFlash pesan={sp.pesan} tipe={sp.tipe} />
 
       <div className="adm-card">
         <h2>Tambah kategori</h2>
