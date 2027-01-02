@@ -7,6 +7,7 @@ import { FitScale } from '@/components/site/FitScale';
 import { WaveDivider } from '@/components/site/Deco';
 import { LinkHandler, PwaRegister, ToTop } from '@/components/site/DocumentClients';
 import { FloatingWA } from '@/components/site/ArticleClients';
+import { PresenceHeartbeat } from '@/components/site/LiveReaders';
 import { getNavCategories } from '@/lib/queries';
 
 export const dynamic = 'force-dynamic';
@@ -49,6 +50,7 @@ export default async function SiteLayout({ children }: { children: ReactNode }) 
       <FitScale />
       <LinkHandler />
       <PwaRegister />
+      <PresenceHeartbeat />
     </>
   );
 }

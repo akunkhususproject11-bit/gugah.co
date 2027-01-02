@@ -38,7 +38,7 @@ export function AdminShell({ user, reviewCount, children }: Props) {
               </span>
               <div>
                 <b>{user.name}</b>
-                <span>
+                <span className="adm-top-role">
                   {ROLE_LABEL[user.role]} <Icon name="down" />
                 </span>
               </div>

@@ -26,9 +26,6 @@ export const TYPE_LABEL: Record<string, string> = {
 export const isEditor = (role: Role) => role === 'master_admin' || role === 'editor';
 export const isMasterAdmin = (role: Role) => role === 'master_admin';
 
-/** Semua role boleh menulis draf dan mengajukan review. */
-export const canWrite = (_role: Role) => true;
-
 /** Edit artikel sendiri yang belum terbit (draf/review) untuk penulis & kontributor. */
 export function canEditArticle(user: { id: string; role: Role }, article: Pick<Article, 'authorId' | 'status'>): boolean {
   if (isEditor(user.role)) return true;

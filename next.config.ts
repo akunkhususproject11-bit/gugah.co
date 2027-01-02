@@ -3,6 +3,14 @@ import type { NextConfig } from 'next';
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   serverExternalPackages: ['sharp', '@prisma/client'],
+  async redirects() {
+    return [
+      // URL feed WordPress lama diarahkan ke RSS baru.
+      { source: '/feed', destination: '/rss.xml', permanent: true },
+      { source: '/feed/', destination: '/rss.xml', permanent: true },
+      { source: '/rss', destination: '/rss.xml', permanent: true },
+    ];
+  },
   async headers() {
     return [
       {

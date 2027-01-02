@@ -8,6 +8,8 @@ import { getComments } from '@/lib/comments';
 import { getLikeInfo } from '@/lib/likes';
 import { ArticleGrid } from '@/components/site/ListParts';
 import { ArticleCover, Comments, FontSizeControl, LikeButton, ShareButtons, ViewTracker } from '@/components/site/ArticleClients';
+import { LiveReaders } from '@/components/site/LiveReaders';
+import { ROBOTS_NEWS, SITE_NAME, SITE_SOCIALS, breadcrumbJsonLd, jsonLdString } from '@/lib/seo';
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -40,6 +42,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title: a.title,
     description: a.excerpt,
+    keywords: a.tags.map((t) => t.tag.name),
+    authors: [{ name: a.author.name }],
+    robots: ROBOTS_NEWS,
     alternates: { canonical: `/berita/${a.slug}` },
     openGraph: {
       type: 'article',
@@ -94,13 +99,24 @@ export default async function BeritaPage({ params }: Props) {
     author: [{ '@type': 'Person', name: a.author.name }],
     editor: a.editor ? { '@type': 'Person', name: a.editor.name } : undefined,
     publisher: {
-      '@type': 'Organization',
-      name: 'GUGAH.CO',
-      logo: { '@type': 'ImageObject', url: `${site}/icons/icon-512.png` },
-  },
+      '@type': 'NewsMediaOrganization',
+      name: SITE_NAME,
+      url: `${site}/`,
+      logo: { '@type': 'ImageObject', url: `${site}/icons/icon-512.png`, width: 512, height: 512 },
+      sameAs: SITE_SOCIALS,
+    },
     image: [`${site}/api/og/${a.slug}`],
+    thumbnailUrl: `${site}/api/og/${a.slug}`,
+    inLanguage: 'id-ID',
+    isAccessibleForFree: true,
     keywords: a.tags.map((t) => t.tag.name).join(', '),
   };
+
+  const breadcrumbLd = breadcrumbJsonLd([
+    { name: 'Beranda', url: `${site}/` },
+    ...(a.category ? [{ name: a.category.name, url: `${site}/kategori/${a.category.slug}` }] : []),
+    { name: a.title, url },
+  ]);
 
   return (
     <div className="art-page">
@@ -174,6 +190,7 @@ export default async function BeritaPage({ params }: Props) {
                 </svg>
                 Komentar ({comments.length})
               </a>
+              <LiveReaders slug={a.slug} />
             </div>
           </div>
 
@@ -269,7 +286,8 @@ export default async function BeritaPage({ params }: Props) {
       )}
 
       <ViewTracker slug={a.slug} />
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(jsonLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(breadcrumbLd) }} />
     </div>
   );
 }

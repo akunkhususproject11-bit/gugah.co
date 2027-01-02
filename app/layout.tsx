@@ -1,6 +1,16 @@
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 import { Poppins, Roboto } from 'next/font/google';
+import {
+  SITE_DESCRIPTION,
+  SITE_NAME,
+  SITE_TAGLINE,
+  ROBOTS_NEWS,
+  jsonLdString,
+  organizationJsonLd,
+  siteUrl,
+  websiteJsonLd,
+} from '@/lib/seo';
 import './globals.css';
 
 const roboto = Roboto({
@@ -17,37 +27,53 @@ const poppins = Poppins({
   variable: '--font-poppins',
 });
 
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000';
+const SITE_URL = siteUrl();
+const googleVerification = process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION;
+const bingVerification = process.env.NEXT_PUBLIC_BING_SITE_VERIFICATION;
+
+const homeTitle = `${SITE_NAME} - ${SITE_TAGLINE}`;
+
+const structuredData = {
+  '@context': 'https://schema.org',
+  '@graph': [organizationJsonLd(), websiteJsonLd()],
+};
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: 'GUGAH.CO - Informasi Aktual, Terpercaya, dan Inspiratif',
-    template: '%s - GUGAH.CO',
+    default: homeTitle,
+    template: `%s - ${SITE_NAME}`,
   },
-  description:
-    'GUGAH.CO adalah portal berita yang menyajikan informasi aktual, terpercaya, dan inspiratif dari daerah, nasional, politik, hukum, pendidikan, ekonomi, olahraga, hiburan, dan teknologi.',
-  applicationName: 'GUGAH.CO',
+  description: SITE_DESCRIPTION,
+  applicationName: SITE_NAME,
   manifest: '/manifest.webmanifest',
   icons: {
     icon: [{ url: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' }],
     apple: [{ url: '/icons/icon-192.png' }],
   },
+  alternates: {
+    canonical: '/',
+    types: { 'application/rss+xml': '/rss.xml' },
+  },
   openGraph: {
     type: 'website',
     locale: 'id_ID',
-    siteName: 'GUGAH.CO',
-    title: 'GUGAH.CO - Informasi Aktual, Terpercaya, dan Inspiratif',
+    siteName: SITE_NAME,
+    title: homeTitle,
     description: 'Portal berita: informasi aktual, terpercaya, dan inspiratif.',
     url: '/',
     images: ['/icons/icon-512.png'],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'GUGAH.CO - Informasi Aktual, Terpercaya, dan Inspiratif',
+    title: homeTitle,
     description: 'Portal berita: informasi aktual, terpercaya, dan inspiratif.',
   },
-  robots: { index: true, follow: true },
+  robots: { ...ROBOTS_NEWS, googleBot: ROBOTS_NEWS },
+  verification: {
+    ...(googleVerification ? { google: googleVerification } : {}),
+    ...(bingVerification ? { other: { 'msvalidate.01': bingVerification } } : {}),
+  },
 };
 
 export const viewport: Viewport = {
@@ -61,6 +87,10 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html lang="id">
       <body className={`${roboto.variable} ${poppins.variable}`}>
         {children}
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: jsonLdString(structuredData) }}
+        />
         <script
           dangerouslySetInnerHTML={{
             __html:

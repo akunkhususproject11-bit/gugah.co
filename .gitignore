@@ -6,5 +6,3 @@ storage/media/uploads/
 next-env.d.ts
 .vercel
 .env
-.shots/
-.github/modernize/.runtime/

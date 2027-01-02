@@ -3,10 +3,41 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { formatTanggalBerita } from '@/lib/format';
 
-/** Mencatat satu kunjungan artikel (POST /api/views) untuk Terpopuler 7 hari. */
+/**
+ * Mencatat satu kunjungan artikel (POST /api/views) untuk Terpopuler 7 hari,
+ * sekaligus waktu baca aktif (tab terlihat) untuk halaman Analisis CMS.
+ */
 export function ViewTracker({ slug }: { slug: string }) {
   useEffect(() => {
-    const t = setTimeout(() => {
+    let active = true;
+    let visibleSeconds = 0;
+    let lastTick = Date.now();
+    let sentSession = false;
+
+    const tick = () => {
+      const now = Date.now();
+      if (document.visibilityState === 'visible') {
+        visibleSeconds += Math.min(5, Math.max(0, (now - lastTick) / 1000));
+      }
+      lastTick = now;
+    };
+
+    const flushRead = () => {
+      const sec = Math.floor(visibleSeconds);
+      if (sec < 1) return;
+      visibleSeconds -= sec;
+      const first = !sentSession;
+      sentSession = true;
+      fetch('/api/views', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ slug, seconds: sec, first, view: false }),
+        keepalive: true,
+      }).catch(() => {});
+    };
+
+    const viewTimer = setTimeout(() => {
+      if (!active) return;
       fetch('/api/views', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -14,7 +45,33 @@ export function ViewTracker({ slug }: { slug: string }) {
         keepalive: true,
       }).catch(() => {});
     }, 1200);
-    return () => clearTimeout(t);
+
+    const timer = window.setInterval(() => {
+      tick();
+      if (visibleSeconds >= 60) flushRead();
+    }, 1000);
+
+    const onVisibility = () => {
+      tick();
+      if (document.visibilityState === 'hidden') flushRead();
+    };
+    const onPageHide = () => {
+      tick();
+      flushRead();
+    };
+
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', onPageHide);
+
+    return () => {
+      active = false;
+      tick();
+      flushRead();
+      window.clearInterval(timer);
+      window.clearTimeout(viewTimer);
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', onPageHide);
+    };
   }, [slug]);
   return null;
 }

@@ -1,17 +1,21 @@
 import type { MetadataRoute } from 'next';
-
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000';
+import { siteUrl } from '@/lib/seo';
 
 export default function robots(): MetadataRoute.Robots {
+  const url = siteUrl();
   return {
     rules: [
       {
         userAgent: '*',
         allow: '/',
-        disallow: ['/admin', '/api/', '/cari'],
+        disallow: ['/admin', '/api/', '/cari', '/offline'],
+      },
+      {
+        userAgent: 'Googlebot-News',
+        allow: '/',
       },
     ],
-    sitemap: `${SITE_URL}/sitemap.xml`,
-    host: SITE_URL,
+    sitemap: [`${url}/sitemap.xml`, `${url}/news-sitemap.xml`],
+    host: url,
   };
 }

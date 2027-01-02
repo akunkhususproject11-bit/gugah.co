@@ -21,9 +21,22 @@ Tambahkan di **Project Settings** > **Environment Variables**:
 - `SUPABASE_MEDIA_BUCKET` (opsional, bawaan `media`)
 - `APP_SECRET`
 - `NEXT_PUBLIC_SITE_URL` (contoh: `https://gugah.co`)
+- `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION` (opsional, kode verifikasi Google Search Console)
+- `NEXT_PUBLIC_BING_SITE_VERIFICATION` (opsional, kode verifikasi Bing Webmaster Tools)
 - `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (opsional, login Google penulis)
 
 Lalu deploy atau klik **Redeploy**.
+
+## SEO dan pembaca realtime
+
+1. Jalankan `supabase-live-readers.sql` sekali di Supabase **SQL Editor**. Skrip ini hanya menambah tabel `live_readers`, `article_read_stats`, dan fungsi RPC, tanpa menghapus data. Bila versi lama `supabase-live-readers.sql` sudah pernah dijalankan, jalankan `supabase-analytics.sql` untuk menambah kolom perangkat dan waktu baca.
+2. Isi `NEXT_PUBLIC_SITE_URL=https://gugah.co` agar canonical, sitemap, RSS, JSON-LD, dan gambar OG memakai domain produksi.
+3. Daftarkan situs di Google Search Console, lalu kirim `https://gugah.co/sitemap.xml` dan `https://gugah.co/news-sitemap.xml`. Untuk verifikasi, isi `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION` dengan kode dari Search Console.
+4. Fitur pembaca realtime ada di `POST /api/readers` (detak browser tiap 25 detik) dan `GET /api/readers?slug=...` (baca jumlah). Pembaca dihitung online bila aktif dalam 90 detik terakhir. Tidak ada IP yang disimpan.
+5. Halaman **CMS > Analisis** (khusus Master Admin) menampilkan pembaca aktif, artikel dibaca hari ini, daftar artikel yang sedang dibaca (realtime per artikel), klasifikasi kategori, tren minat, top artikel, rata-rata waktu baca, dan perangkat pembaca. Waktu baca dikirim dari halaman artikel ke `POST /api/views` saat tab ditutup atau disembunyikan. Data gender dan usia tidak dikumpulkan.
+6. URL feed WordPress lama (`/feed`, `/rss`) dialihkan ke `/rss.xml`. Bila permalink lama WordPress berbentuk lain (misalnya `/2026/12/judul-berita`), tambahkan aturan redirect 301 di `next.config.ts`.
+
+Catatan: peringkat teratas dan lonjakan pembaca tidak dijamin oleh kode. Itu bergantung pada kualitas berita, kecepatan situs, indeks Google, dan promosi. Kapasitas 4.000 pembaca bersamaan didukung oleh heartbeat yang ringan, tetapi paket Supabase dan hosting perlu memadai untuk trafik sebesar itu.
 
 ## Cara kerja aplikasi
 

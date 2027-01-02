@@ -16,15 +16,6 @@ export function formatTanggalWaktu(date: Date | string | null | undefined): stri
   return `${tgl}, ${jam} WIB`;
 }
 
-export function formatJamWib(date: Date = new Date()): string {
-  const jam = new Intl.DateTimeFormat('id-ID', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hour12: false }).format(date).replace('.', ':');
-  return `${jam} WIB`;
-}
-
-export function formatTanggalWib(date: Date = new Date()): string {
-  return new Intl.DateTimeFormat('id-ID', { timeZone: TZ, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(date);
-}
-
 /** Waktu relatif untuk kartu berita: "1 menit yang lalu", "2 jam yang lalu", "3 hari yang lalu", lalu tanggal biasa. */
 export function formatTanggalBerita(date: Date | string | null | undefined, now: Date = new Date()): string {
   if (!date) return '';
@@ -40,12 +31,6 @@ export function formatTanggalBerita(date: Date | string | null | undefined, now:
     return `${hari} hari yang lalu`;
   }
   return formatTanggal(d);
-}
-
-export function bacaMenit(body: string): number {
-  const teks = body.replace(/<[^>]+>/g, ' ').replace(/&[a-z]+;/gi, ' ');
-  const jumlah = teks.split(/\s+/).filter(Boolean).length;
-  return Math.max(1, Math.ceil(jumlah / 200));
 }
 
 /** Tanggal hari ini di WIB sebagai Date (tengah malam UTC untuk kolom @db.Date). */

@@ -800,7 +800,10 @@ body.dark .art-topics{background:#12241c}
 
 .art-actions{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-top:20px;padding-bottom:18px;border-bottom:1px solid var(--line)}
 .aa-left{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.art-like,.art-cmt-btn{display:inline-flex;align-items:center;gap:7px;border-radius:999px;padding:8px 16px;font-weight:700;font-size:13.5px;border:1px solid var(--line);background:var(--card);color:var(--text);transition:transform .15s ease,filter .15s ease,color .15s ease,border-color .15s ease}
+.art-like,.art-cmt-btn,.live-readers{display:inline-flex;align-items:center;gap:7px;border-radius:999px;padding:8px 16px;font-weight:700;font-size:13.5px;border:1px solid var(--line);background:var(--card);color:var(--text);transition:transform .15s ease,filter .15s ease,color .15s ease,border-color .15s ease}
+.live-dot{width:8px;height:8px;border-radius:50%;background:#e11d48;box-shadow:0 0 0 0 #e11d4880;animation:livePulse 1.8s infinite}
+@keyframes livePulse{0%{box-shadow:0 0 0 0 #e11d4880}70%{box-shadow:0 0 0 7px #e11d4800}100%{box-shadow:0 0 0 0 #e11d4800}}
+@media (prefers-reduced-motion:reduce){.live-dot{animation:none}}
 .art-like svg,.art-cmt-btn svg{width:16px;height:16px}
 .art-like{background:var(--green);border-color:var(--green);color:#fff}
 .art-like:hover{filter:brightness(1.06)}

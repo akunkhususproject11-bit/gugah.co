@@ -3,7 +3,7 @@
 import { usePathname } from 'next/navigation';
 import { useState } from 'react';
 type Role = 'master_admin' | 'editor' | 'penulis' | 'kontributor';
-import { isEditor, isMasterAdmin, ROLE_LABEL } from '@/lib/rbac';
+import { isEditor, isMasterAdmin } from '@/lib/rbac';
 import { Icon, type IconName } from './Icon';
 
 type Menu = { href: string; label: string; icon: IconName; show: boolean };
@@ -14,6 +14,7 @@ export function Sidebar({ user, open = false }: { user: { name: string; email: s
 
   const menu: Menu[] = [
     { href: '/admin', label: 'Dasbor', icon: 'home', show: true },
+    { href: '/admin/analisis', label: 'Analisis', icon: 'chart', show: isMasterAdmin(user.role) },
     { href: '/admin/artikel', label: 'Artikel', icon: 'file', show: true },
     { href: '/admin/media', label: 'Media Library', icon: 'image', show: true },
     { href: '/admin/penempatan', label: 'Penempatan', icon: 'grid', show: isEditor(user.role) },
@@ -75,19 +76,6 @@ export function Sidebar({ user, open = false }: { user: { name: string; email: s
       </div>
 
       <div className="adm-me">
-        <div className="adm-me-user">
-          <span className="adm-avatar">
-            <Icon name="user" />
-          </span>
-          <div>
-            <b>{user.name}</b>
-            <span>{ROLE_LABEL[user.role]}</span>
-          </div>
-        </div>
-        <div className="adm-me-mail">
-          <Icon name="mail" />
-          <span>{user.email}</span>
-        </div>
         <button className="adm-logout" type="button" onClick={logout} disabled={keluar}>
           <Icon name="logout" />
           {keluar ? 'Keluar…' : 'Keluar'}
